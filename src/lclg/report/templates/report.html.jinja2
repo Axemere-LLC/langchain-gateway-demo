@@ -551,7 +551,7 @@ flowchart LR
       <table class="data-table">
         <thead>
           <tr>
-            <th>Agent</th><th>Provider</th><th>Model</th><th>Workload</th>
+            <th>Agent</th><th>Provider</th><th>Model</th><th>Project</th>
             <th>Tokens In</th><th>Tokens Out</th><th>Latency</th><th>Cost (USD)</th>
             <th>Record ID</th>
           </tr>
@@ -562,7 +562,7 @@ flowchart LR
             <td>{{ call.agent }}</td>
             <td>{{ call.provider }}</td>
             <td><code>{{ call.model }}</code></td>
-            <td><code>{{ call.workload_id }}</code></td>
+            <td><code>{{ call.project_id }}</code></td>
             <td>{{ "{:,}".format(call.tokens_in) }}</td>
             <td>{{ "{:,}".format(call.tokens_out) }}</td>
             <td>{{ call.latency_ms | format_duration }}</td>

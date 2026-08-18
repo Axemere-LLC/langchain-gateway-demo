@@ -26,17 +26,15 @@ class TestAnalystChain:
 
         assert PROVIDER == "mistral"
 
-    def test_uses_correct_workload(self, cfg: LCLGConfig) -> None:
-        from lclg.config import WORKLOAD_ANALYST
-
+    def test_uses_correct_role(self, cfg: LCLGConfig) -> None:
         captured: list[str] = []
 
-        def fake_build(cfg, *, workload_id, **kw):
-            captured.append(workload_id)
+        def fake_build(cfg, *, role, **kw):
+            captured.append(role)
             return make_runnable_llm("synthesis")
 
         with patch("lclg.agents.analyst.build_llm", side_effect=fake_build):
             chain = build_analyst_chain(cfg)
             chain.invoke({"topic": "t", "findings": "f"})
 
-        assert captured[0] == WORKLOAD_ANALYST
+        assert captured[0] == "analyst"

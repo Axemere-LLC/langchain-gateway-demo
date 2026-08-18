@@ -2,26 +2,42 @@
 
 from __future__ import annotations
 
+import dataclasses
 import os
 from dataclasses import dataclass
 
 from axemere.gateway import AiGatewayConfig
 
-# [AXEMERE] Workload IDs — one per agent for per-agent cost attribution
-# Each constant maps to a workload registered in the Axemere console (managed)
-# or gateway config (self-hosted). Using separate workload IDs means the console
-# shows individual cost and usage lines for each agent, not a single total.
+# [AXEMERE] Workload vs project attribution
+# One workload_id identifies "the research-report pipeline" as a call site — it
+# is shared by every agent. Cost/usage attribution instead varies per agent role
+# via a distinct project_id per role: projects are both the billing/attribution
+# boundary and the credential-scoping boundary on the managed gateway, so each
+# agent's calls can be billed and credentialed independently.
+#
+# The Python SDK has no per-call project_id override on ChatAiGateway or
+# AiGatewayClient.execute() (unlike the TypeScript SDK's ExecuteParams) — passing
+# project_id as a stray kwarg would silently leak into the provider request body
+# instead of attribution. gateway_for() works around this by building a per-role
+# copy of the shared AiGatewayConfig via dataclasses.replace() before each agent's
+# ChatAiGateway is constructed.
+#
 # Alternatives:
-#   A) Single workload for the whole pipeline — simpler setup, but loses
-#      per-agent visibility. Useful for quick prototypes.
-#   B) Dynamic workload IDs per run — possible, but workloads need to be
-#      pre-registered; dynamic IDs that don't match a workload will be rejected.
+#   A) One workload per role (this demo's previous design) — filterable by role
+#      in the console, but conflates "who is calling" with "what should this
+#      cost against," and requires N workload registrations instead of one.
+#   B) One project for the whole demo — simplest, but all five agents' spend
+#      collapses into a single line item with no per-role cost breakdown.
 # Docs: https://axemere.ai/docs/guides/configuration/workloads
-WORKLOAD_PLANNER = "wl_lclg_planner"
-WORKLOAD_RESEARCHER = "wl_lclg_researcher"
-WORKLOAD_ANALYST = "wl_lclg_analyst"
-WORKLOAD_COMPARATOR = "wl_lclg_comparator"
-WORKLOAD_REPORTER = "wl_lclg_reporter"
+WORKLOAD = "wl_research_report_demo"
+
+_ROLE_PROJECT_ENV = {
+    "planner": "LCLG_PROJECT_ID_PLANNER",
+    "researcher": "LCLG_PROJECT_ID_RESEARCHER",
+    "analyst": "LCLG_PROJECT_ID_ANALYST",
+    "comparator": "LCLG_PROJECT_ID_COMPARATOR",
+    "reporter": "LCLG_PROJECT_ID_REPORTER",
+}
 
 VALID_MODES = frozenset(
     ["explicit-managed", "explicit-selfhosted", "proxy-managed", "proxy-selfhosted"]
@@ -74,6 +90,21 @@ class LCLGConfig:
             tavily_api_key=tavily_key,
             admin_token=admin_token,
         )
+
+    def gateway_for(self, role: str) -> AiGatewayConfig:
+        """Return a per-role copy of self.gateway with workload_id and project_id set.
+
+        role's project_id comes from its LCLG_PROJECT_ID_* env var, falling back to
+        the shared AXEMERE_PROJECT_ID (self.gateway.project_id) when unset — see the
+        [AXEMERE] Workload vs project attribution comment above.
+        """
+        env_var = _ROLE_PROJECT_ENV[role]
+        project_id = os.environ.get(env_var) or self.gateway.project_id
+        # self.gateway.workload_id is already populated from AXEMERE_WORKLOAD_ID by
+        # AiGatewayConfig.from_env() when that var is set — only fall back to the
+        # WORKLOAD default here, don't clobber an explicit env override.
+        workload_id = self.gateway.workload_id or WORKLOAD
+        return dataclasses.replace(self.gateway, workload_id=workload_id, project_id=project_id)
 
     @property
     def is_managed(self) -> bool:

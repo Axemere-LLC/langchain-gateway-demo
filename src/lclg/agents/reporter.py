@@ -7,7 +7,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable
 
 from lclg.agents._llm import build_llm
-from lclg.config import WORKLOAD_REPORTER, LCLGConfig
+from lclg.config import LCLGConfig
 
 # [AXEMERE] high-capability model for the final artifact
 # The ReportAgent uses claude-sonnet-4-6 because the final report is the
@@ -58,9 +58,9 @@ def build_reporter_chain(cfg: LCLGConfig) -> Runnable:
     and returns the final report as a Markdown string."""
     llm = build_llm(
         cfg,
+        role="reporter",
         provider=PROVIDER,
         model=MODEL,
-        workload_id=WORKLOAD_REPORTER,
         labels={"agent": "reporter"},
         max_tokens=2048,  # full multi-section Markdown report; largest output in the pipeline
     )

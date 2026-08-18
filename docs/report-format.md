@@ -57,7 +57,7 @@ are required.
 | Field | Source |
 |-------|--------|
 | Topic | CLI input / `LCLG_TOPIC` |
-| Run ID | UUID generated at pipeline start |
+| Run ID | 14-character local-time timestamp (`YYYYMMDDHHMMSS`) generated at pipeline start; also names the run's output directory (`output/<run_id>/`) |
 | Timestamp | Pipeline start time (UTC) |
 | Total cost | Sum of `metering.usd_charged` across all agent calls |
 | Total latency | Wall-clock time from first agent call to ReportAgent completion |
@@ -127,13 +127,16 @@ and the Attribution Breakdown total. The by-agent view is derived from the same
 A full per-call audit table of every gateway request made during the run.
 The final row is a totals summary.
 
-| Agent | Model | Provider | Workload | Tokens In | Tokens Out | Cost (USD) | Record ID | Decision |
-|-------|-------|----------|----------|-----------|------------|------------|-----------|----------|
-| planner | gpt-4o-mini | openai | wl_lclg_planner | ... | ... | ... | `rec-...` | allow |
-| researcher | claude-haiku-4-5 | anthropic | wl_lclg_researcher | ... | ... | ... | `rec-...` | allow |
+| Agent | Model | Provider | Project | Tokens In | Tokens Out | Cost (USD) | Record ID | Decision |
+|-------|-------|----------|---------|-----------|------------|------------|-----------|----------|
+| planner | gpt-4o-mini | openai | prj_research_planner | ... | ... | ... | `rec-...` | allow |
+| researcher | claude-haiku-4-5 | anthropic | prj_research_researcher | ... | ... | ... | `rec-...` | allow |
 | ... | | | | | | | | |
 | **Total** | | | | **N** | **N** | **$X.XXXXX** | | |
 
+The Project column shows `AgentCall.project_id` (all five agents share a
+single `workload_id`, so `project_id` is the meaningful per-row attribution
+value — see [docs/agents.md](agents.md#workload-and-project-registration)).
 This table is generated from the `record_id` and `metering` fields returned
 by the gateway on each call. It directly demonstrates Axemere's per-call
 attribution capability. The totals row must equal the Cost Summary grand total

@@ -7,7 +7,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable
 
 from lclg.agents._llm import build_llm
-from lclg.config import WORKLOAD_ANALYST, LCLGConfig
+from lclg.config import LCLGConfig
 
 # [AXEMERE] provider diversity — Mistral for synthesis
 # The AnalysisAgent uses mistral-large-latest to demonstrate that the gateway
@@ -47,9 +47,9 @@ def build_analyst_chain(cfg: LCLGConfig) -> Runnable:
     """Return a chain that takes {topic, findings} and returns a synthesis string."""
     llm = build_llm(
         cfg,
+        role="analyst",
         provider=PROVIDER,
         model=MODEL,
-        workload_id=WORKLOAD_ANALYST,
         labels={"agent": "analyst"},
         max_tokens=1024,  # 400-600 word synthesis (matches prompt instruction)
     )

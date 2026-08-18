@@ -38,7 +38,19 @@ The Axemere Managed Gateway runs at `us.gw.axemere.ai`. Axemere stores your prov
 
 2. **Gateway token** — generate one in the Axemere console under Settings → API Keys. Set it as `AXEMERE_GATEWAY_TOKEN` in your `.env`.
 
-3. **Project ID** (`prj_...`) — create a project in the console under Configure → Projects. Set it as `AXEMERE_PROJECT_ID` in your `.env`.
+3. **Project ID** (`prj_...`) — create a project in the console under Configure → Projects. Set it as `AXEMERE_PROJECT_ID` in your `.env` — this is the fallback used by any agent role below that doesn't have its own project.
+
+   Optional: create a separate project per agent role for per-role cost/usage attribution, and set each as its own env var:
+
+   | Env var | Agent |
+   |---------|-------|
+   | `LCLG_PROJECT_ID_PLANNER` | PlannerAgent |
+   | `LCLG_PROJECT_ID_RESEARCHER` | ResearchAgent |
+   | `LCLG_PROJECT_ID_ANALYST` | AnalysisAgent |
+   | `LCLG_PROJECT_ID_COMPARATOR` | ComparatorAgent |
+   | `LCLG_PROJECT_ID_REPORTER` | ReportAgent |
+
+   Any role without its own override falls back to `AXEMERE_PROJECT_ID`, so the demo runs out-of-the-box with just one project.
 
 4. **Provider credentials** — LCLG calls four providers. Add credentials for each in the Axemere console under Configure → Providers:
 
@@ -59,15 +71,14 @@ The Axemere Managed Gateway runs at `us.gw.axemere.ai`. Axemere stores your prov
 
    Docs: [Configure Providers](https://axemere.ai/docs/guides/configuration/providers)
 
-5. **Workloads** — the five workloads used by LCLG must exist in your org. Create them in the console under Configure → Workloads:
+5. **Workload** — LCLG uses a single workload, shared by all five agents, which must exist in your org. Create it in the console under Configure → Workloads:
 
-   | Workload ID | Agent |
-   |-------------|-------|
-   | `wl_lclg_planner` | PlannerAgent |
-   | `wl_lclg_researcher` | ResearchAgent |
-   | `wl_lclg_analyst` | AnalysisAgent |
-   | `wl_lclg_comparator` | ComparatorAgent |
-   | `wl_lclg_reporter` | ReportAgent |
+   | Workload ID | Used by |
+   |-------------|---------|
+   | `wl_research_report_demo` | All five agents (shared) |
+
+   This defaults to the `WORKLOAD` constant in `src/lclg/config.py`, but can be overridden
+   with the `AXEMERE_WORKLOAD_ID` environment variable.
 
    Docs: [Configure Workloads](https://axemere.ai/docs/guides/configuration/workloads)
 
@@ -141,8 +152,9 @@ The research findings in the report are annotated with a source badge — **Web 
 | Axemere account | Managed Gateway or CP-connected Self-Hosted | [axemere.ai](https://axemere.ai) |
 | `AXEMERE_GATEWAY_TOKEN` | Managed modes only | Axemere console → Settings → API Keys |
 | `AXEMERE_PROJECT_ID` (`prj_...`) | Managed modes | Axemere console → Configure → Projects |
+| Per-role `LCLG_PROJECT_ID_*` (`prj_...`) | Optional — per-agent cost attribution | Axemere console → Configure → Projects |
 | Provider credentials (OpenAI, Anthropic, Mistral, Google) | Managed modes — configured *in the console*, not in LCLG | Axemere console → Configure → Providers |
-| Workloads (`wl_lclg_*`) | Managed modes | Axemere console → Configure → Workloads |
+| Workload (`wl_research_report_demo`, shared) | Managed modes | Axemere console → Configure → Workloads |
 | Docker Desktop | Self-Hosted or Free Gateway | [docker.com](https://www.docker.com/products/docker-desktop/) |
 | Provider API keys | Free Gateway only — configured *in the gateway config*, not in LCLG | Provider dashboards |
 | `TAVILY_API_KEY` | Optional — enables web search in ResearchAgent | [app.tavily.com](https://app.tavily.com) |

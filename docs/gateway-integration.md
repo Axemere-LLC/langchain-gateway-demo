@@ -173,7 +173,7 @@ document to `POST /v1/actions:execute`:
 {
   "schema": "mvgc.action_request.v2",
   "request_id": "<uuid-v4>",
-  "workload_id": "wl_lclg_planner",
+  "workload_id": "wl_research_report_demo",
   "ingress_mode": "explicit_action_request",
   "action": {
     "type": "llm_chat",
@@ -187,10 +187,10 @@ document to `POST /v1/actions:execute`:
     }
   },
   "attribution": {
-    "project_id": "prj_lclg_demo",
+    "project_id": "prj_research_planner",
     "labels": {
       "agent": "planner",
-      "run_id": "67a2fcc6"
+      "run_id": "20260818145233"
     }
   }
 }
@@ -249,17 +249,17 @@ In managed mode, the account is bound server-side from the gateway token.
 ```mermaid
 flowchart TD
     KEY["Gateway Token<br>(managed mode)"] -->|binds| ACCT["account_id"]
-    CFG["AiGatewayConfig<br>AXEMERE_PROJECT_ID"] -->|sets| PROJ["project_id"]
-    AGENT["Agent code"] -->|sets per-call| WL["workload_id"]
-    AGENT -->|sets per-call| LABELS["attribution.labels"]
+    CFG["LCLGConfig.gateway_for(role)<br>LCLG_PROJECT_ID_&lt;ROLE&gt; or AXEMERE_PROJECT_ID"] -->|sets| PROJ["project_id"]
+    WORKLOAD_ENV["AXEMERE_WORKLOAD_ID<br>or WORKLOAD constant (config.py)"] -->|sets, shared| WL["workload_id"]
+    AGENT["Agent code"] -->|sets per-call| LABELS["attribution.labels"]
 
     ACCT & PROJ & WL & LABELS --> REC["Execution Record<br>(stored + metered)"]
 ```
 
 | Field | Set by | Scope |
 |-------|--------|-------|
-| `workload_id` | Each agent — `wl_lclg_<agent>` | Agent |
-| `project_id` | `AXEMERE_PROJECT_ID` env var via `AiGatewayConfig` | Billing / chargeback |
+| `workload_id` | `AXEMERE_WORKLOAD_ID` env var, falling back to the `WORKLOAD` constant (`wl_research_report_demo`) in `src/lclg/config.py` — shared by every agent | Whole pipeline (call site) |
+| `project_id` | `LCLG_PROJECT_ID_<ROLE>` env var, falling back to `AXEMERE_PROJECT_ID`, resolved per role by `LCLGConfig.gateway_for(role)` | Agent / billing chargeback |
 | `labels` | Agent code — `agent`, `run_id` | Per-call metadata |
 
 See [docs/agents.md](agents.md#attribution-labels) for the full label schema
@@ -278,8 +278,13 @@ quick overview.
 | `LCLG_MODE` | No | `explicit-managed` | `explicit-managed` \| `explicit-selfhosted` \| `proxy-managed` \| `proxy-selfhosted` |
 | `AXEMERE_GATEWAY_TOKEN` | Managed modes | — | Axemere gateway bearer token; not required for self-hosted modes |
 | `AXEMERE_GATEWAY_URL` | No | `https://us.gw.axemere.ai` | Override to `http://localhost:7080` for self-hosted / Free Gateway |
-| `AXEMERE_WORKLOAD_ID` | No | `wl_lclg_demo` | Default workload; each agent overrides per-call |
-| `AXEMERE_PROJECT_ID` | Yes | — | Attribution project ID (required by default gateway policy) |
+| `AXEMERE_WORKLOAD_ID` | No | `wl_research_report_demo` | Read by `AiGatewayConfig.from_env()`; `LCLGConfig.gateway_for()` uses it if set, otherwise falls back to the `WORKLOAD` constant in `src/lclg/config.py` |
+| `AXEMERE_PROJECT_ID` | Yes | — | Fallback project ID used by any agent role without its own `LCLG_PROJECT_ID_*` override below |
+| `LCLG_PROJECT_ID_PLANNER` | No | `AXEMERE_PROJECT_ID` | Project ID for PlannerAgent |
+| `LCLG_PROJECT_ID_RESEARCHER` | No | `AXEMERE_PROJECT_ID` | Project ID for ResearchAgent |
+| `LCLG_PROJECT_ID_ANALYST` | No | `AXEMERE_PROJECT_ID` | Project ID for AnalysisAgent |
+| `LCLG_PROJECT_ID_COMPARATOR` | No | `AXEMERE_PROJECT_ID` | Project ID for ComparatorAgent |
+| `LCLG_PROJECT_ID_REPORTER` | No | `AXEMERE_PROJECT_ID` | Project ID for ReportAgent |
 | `AXEMERE_CUSTOMER_ID` | No | — | Optional customer attribution |
 | `LCLG_MAX_SUB_QUESTIONS` | No | `4` | Max sub-questions the PlannerAgent will generate |
 | `LCLG_OUTPUT_DIR` | No | `./output` | Directory for generated reports |
@@ -345,7 +350,7 @@ credential setup guide, including the Free Gateway Docker quickstart.
 # in explicit mode — the action request carries a Gemini-formatted body.
 # In proxy mode, the standard ChatGoogleGenerativeAI SDK sends a Gemini-native
 # request body, but the proxy path routing does not do format translation.
-# Decision: the ComparatorAgent always uses ChatAiGateway(provider="google", ...)
+# Decision: the ComparatorAgent always uses ChatAiGateway(provider="gemini", ...)
 # regardless of LCLG_MODE. This is a deliberate design choice, not a gap.
 # Alternatives:
 #   A) Add an OpenAI→Gemini translation layer to the gateway's /proxy/gemini
@@ -372,12 +377,16 @@ pip install axemere-gateway axemere-gateway-langchain
 ```
 
 `lclg` declares both as dependencies in `pyproject.toml`, so `make install`
-handles this automatically.
+handles this automatically. `lclg` requires `>=0.2.1`: 0.1.x's provider
+routing table only recognized `"google"` for Gemini, which the gateway's
+provider registry never accepted server-side (only `"gemini"` is a valid
+provider ID). 0.2.1 adds `"gemini"` as the canonical provider ID, keeping
+`"google"` as a deprecated alias.
 
 | Symbol | Module | Description |
 |--------|--------|-------------|
 | `AiGatewayConfig` | `axemere.gateway` | Config dataclass; reads `AXEMERE_*` env vars |
-| `ChatAiGateway` | `axemere.gateway.langchain` | LangChain `BaseChatModel` — explicit mode; supports `openai`, `anthropic`, `mistral`, `google`, and more |
+| `ChatAiGateway` | `axemere.gateway.langchain` | LangChain `BaseChatModel` — explicit mode; supports `openai`, `anthropic`, `mistral`, `gemini` (`google` accepted as a deprecated alias), and more |
 | `PolicyDeniedError` | `axemere.gateway` | Raised on policy denial (403) |
 | `GatewayError` | `axemere.gateway` | Raised on network / protocol errors |
 | `ai_gateway_openai_client()` | `axemere.gateway.langchain` | Returns `openai.OpenAI` configured for gateway proxy mode |

@@ -5,9 +5,9 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import time
-import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 from langchain_core.callbacks import BaseCallbackHandler
@@ -23,14 +23,7 @@ from lclg.agents import (
 )
 from lclg.agents.comparator import ComparatorResult
 from lclg.agents.researcher import ResearchResult
-from lclg.config import (
-    WORKLOAD_ANALYST,
-    WORKLOAD_COMPARATOR,
-    WORKLOAD_PLANNER,
-    WORKLOAD_REPORTER,
-    WORKLOAD_RESEARCHER,
-    LCLGConfig,
-)
+from lclg.config import LCLGConfig
 from lclg.proxy_metering import (
     extract_native_metering,
     fetch_record_metering,
@@ -53,7 +46,7 @@ class AgentCall:
     agent: str
     provider: str
     model: str
-    workload_id: str
+    project_id: str
     tokens_in: int
     tokens_out: int
     cost_usd: str
@@ -124,7 +117,7 @@ class _MeteringCallback(BaseCallbackHandler):
     def __init__(
         self,
         agent: str,
-        workload_id: str,
+        project_id: str,
         calls: list[AgentCall],
         t0: float,
         *,
@@ -133,7 +126,7 @@ class _MeteringCallback(BaseCallbackHandler):
     ) -> None:
         super().__init__()
         self._agent = agent
-        self._workload_id = workload_id
+        self._project_id = project_id
         self._calls = calls
         self._t0 = t0
         self._gateway_url = gateway_url
@@ -202,7 +195,7 @@ class _MeteringCallback(BaseCallbackHandler):
                         agent=self._agent,
                         provider=provider,
                         model=model,
-                        workload_id=self._workload_id,
+                        project_id=self._project_id,
                         tokens_in=tokens_in,
                         tokens_out=tokens_out,
                         cost_usd=cost_usd,
@@ -217,7 +210,11 @@ def run_pipeline(topic: str, cfg: LCLGConfig) -> PipelineResult:
 
     Returns a PipelineResult with all intermediate outputs and gateway metering.
     """
-    run_id = str(uuid.uuid4())[:8]
+    # [AXEMERE] run_id format — local-time, sortable, human-readable
+    # YYYYMMDDHHMMSS doubles as the output directory name (see report/builder.py)
+    # and sorts chronologically without parsing. Second-granularity collisions
+    # are not a concern for this demo's single-run-at-a-time usage.
+    run_id = datetime.now().strftime("%Y%m%d%H%M%S")
     cfg.run_id = run_id  # propagates to all gateway labels via _llm.py
 
     # Shared kwargs for every _MeteringCallback — enables admin API enrichment
@@ -245,7 +242,13 @@ def run_pipeline(topic: str, cfg: LCLGConfig) -> PipelineResult:
         {"topic": topic, "n": cfg.max_sub_questions},
         config=RunnableConfig(
             callbacks=[
-                _MeteringCallback("planner", WORKLOAD_PLANNER, result.calls, t0, **cb_kwargs)
+                _MeteringCallback(
+                    "planner",
+                    cfg.gateway_for("planner").project_id or "",
+                    result.calls,
+                    t0,
+                    **cb_kwargs,
+                )
             ]
         ),
     )
@@ -271,6 +274,7 @@ def run_pipeline(topic: str, cfg: LCLGConfig) -> PipelineResult:
     #      but requires all sub-questions upfront and loses per-call error isolation.
     # Docs: https://axemere.ai/docs/guides/developer-integration
     research_results: list[ResearchResult] = [None] * len(result.sub_questions)  # type: ignore
+    researcher_project_id = cfg.gateway_for("researcher").project_id or ""
     with ThreadPoolExecutor(max_workers=len(result.sub_questions)) as pool:
         futures = {
             pool.submit(
@@ -280,7 +284,7 @@ def run_pipeline(topic: str, cfg: LCLGConfig) -> PipelineResult:
                     callbacks=[
                         _MeteringCallback(
                             "researcher",
-                            WORKLOAD_RESEARCHER,
+                            researcher_project_id,
                             result.calls,
                             time.monotonic(),
                             **cb_kwargs,
@@ -310,7 +314,9 @@ def run_pipeline(topic: str, cfg: LCLGConfig) -> PipelineResult:
     # thousands of tokens. On a self-hosted or Free Gateway with the default
     # 30s ConnectorTimeout, this frequently exceeds the limit. Streaming is
     # exempt from ConnectorTimeout — the same pattern used for the reporter.
-    analyst_cb = _MeteringCallback("analyst", WORKLOAD_ANALYST, result.calls, t0, **cb_kwargs)
+    analyst_cb = _MeteringCallback(
+        "analyst", cfg.gateway_for("analyst").project_id or "", result.calls, t0, **cb_kwargs
+    )
     analyst_chunks: list[str] = []
     for chunk in analyst.stream(
         {"topic": topic, "findings": findings_text},
@@ -334,13 +340,14 @@ def run_pipeline(topic: str, cfg: LCLGConfig) -> PipelineResult:
         print(f"[comparator] complete — {providers_str} ({comparator_ms}ms)")
         # Comparator reads metering directly from generation_info (not via callback)
         # because it uses ChatAiGateway._generate() directly for full response access.
+        comparator_project_id = cfg.gateway_for("comparator").project_id or ""
         for pr in result.comparison.results:
             result.calls.append(
                 AgentCall(
                     agent="comparator",
                     provider=pr.provider,
                     model=pr.model,
-                    workload_id=WORKLOAD_COMPARATOR,
+                    project_id=comparator_project_id,
                     tokens_in=pr.tokens_in,
                     tokens_out=pr.tokens_out,
                     cost_usd=pr.cost_usd,
@@ -388,7 +395,9 @@ def run_pipeline(topic: str, cfg: LCLGConfig) -> PipelineResult:
     # forwards stream=true to Anthropic so tokens arrive immediately and the
     # connection is never cancelled. The _MeteringCallback captures the
     # gateway_metering SSE event injected before message_stop.
-    reporter_cb = _MeteringCallback("reporter", WORKLOAD_REPORTER, result.calls, t0, **cb_kwargs)
+    reporter_cb = _MeteringCallback(
+        "reporter", cfg.gateway_for("reporter").project_id or "", result.calls, t0, **cb_kwargs
+    )
     chunks: list[str] = []
     for chunk in reporter.stream(reporter_input, config=RunnableConfig(callbacks=[reporter_cb])):
         chunks.append(chunk)

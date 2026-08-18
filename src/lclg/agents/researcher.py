@@ -10,7 +10,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable, RunnableLambda
 
 from lclg.agents._llm import build_llm
-from lclg.config import WORKLOAD_RESEARCHER, LCLGConfig
+from lclg.config import LCLGConfig
 
 # [AXEMERE] model-tier routing — fast/cheap for high-volume research calls
 # The ResearchAgent calls N times in parallel (once per sub-question). Using
@@ -70,9 +70,9 @@ def build_researcher_chain(cfg: LCLGConfig) -> Runnable:
 
     llm = build_llm(
         cfg,
+        role="researcher",
         provider=PROVIDER,
         model=MODEL,
-        workload_id=WORKLOAD_RESEARCHER,
         labels={"agent": "researcher"},
         max_tokens=768,  # one focused answer ~300 words; 256 default would truncate
     )

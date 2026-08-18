@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 from langchain_core.language_models.chat_models import BaseChatModel
 
-from lclg.config import LCLGConfig
+from lclg.config import WORKLOAD, LCLGConfig
 from lclg.modes import (
     build_explicit_managed,
     build_explicit_selfhosted,
@@ -23,9 +25,9 @@ _BUILDERS = {
 def build_llm(
     cfg: LCLGConfig,
     *,
+    role: str,
     provider: str,
     model: str,
-    workload_id: str,
     labels: dict[str, str] | None = None,
     # [AXEMERE] max_tokens: SDK default is 256 (intentionally conservative to avoid
     # runaway cost on truncated or repeated outputs). This helper defaults to 1024 as
@@ -35,8 +37,9 @@ def build_llm(
 ) -> BaseChatModel:
     """Return a mode-appropriate LangChain chat model for the given provider.
 
-    Selects the builder for ``cfg.mode`` and merges the pipeline ``run_id`` into
-    ``labels`` so every gateway record from this run can be filtered together.
+    Selects the builder for ``cfg.mode``, scopes ``cfg.gateway`` to ``role`` (see
+    ``LCLGConfig.gateway_for``), and merges the pipeline ``run_id`` into ``labels``
+    so every gateway record from this run can be filtered together.
     """
     # [AXEMERE] run_id label — cross-agent run filtering in the console
     # run_id is generated once per pipeline invocation and set on LCLGConfig by
@@ -52,12 +55,13 @@ def build_llm(
     if cfg.run_id:
         effective_labels["run_id"] = cfg.run_id
 
+    role_cfg = dataclasses.replace(cfg, gateway=cfg.gateway_for(role))
     builder = _BUILDERS[cfg.mode]
     return builder(
-        cfg,
+        role_cfg,
         provider=provider,
         model=model,
-        workload_id=workload_id,
+        workload_id=WORKLOAD,
         labels=effective_labels,
         max_tokens=max_tokens,
     )

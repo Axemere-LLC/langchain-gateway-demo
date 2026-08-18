@@ -26,8 +26,14 @@ dependencies = [
     # HTTP client (also used by Axemere Gateway SDK)
     "httpx>=0.28.1",
     # Axemere Gateway SDK
-    "axemere-gateway>=0.1.0",
-    "axemere-gateway-langchain>=0.1.0",
+    # >=0.2.1 required: 0.1.x's provider routing table only recognized "google"
+    # for Gemini, which the gateway's policy engine and provider registry never
+    # accepted (only "gemini" is a valid ProviderID server-side) — requests
+    # failed either at SDK-side validation or gateway-side routing depending on
+    # which literal was used. 0.2.1 adds "gemini" as the canonical provider ID
+    # (with "google" kept only as a deprecated alias).
+    "axemere-gateway>=0.2.1",
+    "axemere-gateway-langchain>=0.2.1",
 ]
 
 [project.optional-dependencies]

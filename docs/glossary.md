@@ -111,8 +111,11 @@ Used in: [gateway-integration.md](gateway-integration.md#sdk-reference)
 ## Project ID
 
 A first-class attribution field (`project_id`) that groups requests for billing
-and chargeback. Set once via `AXEMERE_PROJECT_ID` and flows through
-`AiGatewayConfig.from_env()` to every agent call. Not a label.
+and chargeback. This project assigns a distinct project per agent role
+(`prj_research_planner`, `prj_research_researcher`, etc.), each resolved from
+its own `LCLG_PROJECT_ID_<ROLE>` environment variable and falling back to the
+shared `AXEMERE_PROJECT_ID` when unset. Resolution happens once per role via
+`LCLGConfig.gateway_for(role)`. Not a label.
 
 Used in: [agents.md](agents.md#attribution-labels), [gateway-integration.md](gateway-integration.md#attribution)
 
@@ -155,9 +158,11 @@ Used in: [architecture.md](architecture.md#integration-modes), [gateway-integrat
 
 ## Workload
 
-An identifier (`workload_id`) that represents a specific application or agent
-within an organization. Used by the gateway as a policy boundary, rate-limit
-window key, and attribution dimension. Workload IDs in this project use the
-`wl_` prefix and follow the pattern `wl_lclg_<agent>`.
+An identifier (`workload_id`) that represents a specific application or call
+site within an organization. Used by the gateway as a policy boundary,
+rate-limit window key, and attribution dimension. This project uses a single
+shared workload for the whole pipeline — `wl_research_report_demo`, the
+`WORKLOAD` constant in `src/lclg/config.py` — rather than one per agent;
+per-agent attribution instead comes from [project ID](#project-id).
 
-Used in: [agents.md](agents.md#workload-registration), [gateway-integration.md](gateway-integration.md#attribution)
+Used in: [agents.md](agents.md#workload-and-project-registration), [gateway-integration.md](gateway-integration.md#attribution)

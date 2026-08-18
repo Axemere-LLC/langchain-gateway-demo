@@ -60,7 +60,7 @@ class TestComparatorChain:
         provider_names = {r.provider for r in result.results}
         assert "openai" in provider_names
         assert "anthropic" in provider_names
-        assert "google" in provider_names
+        assert "gemini" in provider_names
 
     def test_captures_latency(self, cfg: LCLGConfig) -> None:
         with (
@@ -96,9 +96,14 @@ class TestComparatorChain:
             max_sub_questions=2,
             output_dir=cfg.output_dir,
         )
-        with patch(
-            "lclg.agents.comparator.ChatAiGateway", side_effect=_mock_chat_ai_gateway
-        ) as mock_cls:
+        with (
+            patch(
+                "lclg.agents.comparator.ChatAiGateway", side_effect=_mock_chat_ai_gateway
+            ) as mock_cls,
+            patch(
+                "lclg.agents.comparator._ChatAiGatewayNoThinking", side_effect=_mock_chat_ai_gateway
+            ),
+        ):
             chain = build_comparator_chain(proxy_cfg)
             chain.invoke({"prompt": "test"})
             # ChatAiGateway should have been called, not a proxy builder

@@ -6,7 +6,7 @@
 - [Agent Definitions](#agent-definitions)
 - [Model Tier Rationale](#model-tier-rationale)
 - [Attribution Labels](#attribution-labels)
-- [Workload Registration](#workload-registration)
+- [Workload and Project Registration](#workload-and-project-registration)
 - [Related Documents](#related-documents)
 
 ---
@@ -15,9 +15,11 @@
 
 Each agent is a LangChain [LCEL](glossary.md#lcel) chain built on
 [`ChatAiGateway`](glossary.md#chatmvgc) — the Axemere LangChain integration class.
-Every agent declares its own [`workload_id`](glossary.md#workload) so cost and
-usage are tracked at agent granularity in the Axemere console, not just at the
-application level.
+All five agents share one [`workload_id`](glossary.md#workload)
+(`wl_research_report_demo`) as the call site for the whole pipeline. Cost and
+usage are instead tracked at agent granularity via a distinct
+[`project_id`](glossary.md#project-id) per agent, resolved by
+`LCLGConfig.gateway_for(role)`.
 
 Agents are implemented in `src/lclg/agents/`, one file per agent, each
 exporting a `build_<name>_chain(cfg: LCLGConfig)` function that returns a
@@ -36,13 +38,17 @@ for the rationale.
 
 ## Agent Definitions
 
-| Agent | File | Provider | Model | Workload ID | Role |
-|-------|------|----------|-------|-------------|------|
-| `PlannerAgent` | `planner.py` | OpenAI | `gpt-4o-mini` | `wl_lclg_planner` | Decompose topic into N sub-questions |
-| `ResearchAgent` | `researcher.py` | Anthropic | `claude-haiku-4-5-20251001` | `wl_lclg_researcher` | Gather facts per sub-question via Tavily web search (or model knowledge if no Tavily key) — runs N times in parallel |
-| `AnalysisAgent` | `analyst.py` | Mistral | `mistral-large-latest` | `wl_lclg_analyst` | Synthesize research findings into a coherent narrative |
-| `ComparatorAgent` | `comparator.py` | OpenAI + Anthropic + Gemini | `gpt-4o` / `claude-sonnet-4-6` / `gemini-2.5-flash` | `wl_lclg_comparator` | Fan out same prompt to three providers in parallel via `ChatAiGateway` explicit mode (always); capture response, latency, and cost |
-| `ReportAgent` | `reporter.py` | Anthropic | `claude-sonnet-4-6` | `wl_lclg_reporter` | Generate final structured HTML/Markdown report |
+| Agent | File | Provider | Model | Project ID env var | Role |
+|-------|------|----------|-------|---------------------|------|
+| `PlannerAgent` | `planner.py` | OpenAI | `gpt-4o-mini` | `LCLG_PROJECT_ID_PLANNER` | Decompose topic into N sub-questions |
+| `ResearchAgent` | `researcher.py` | Anthropic | `claude-haiku-4-5-20251001` | `LCLG_PROJECT_ID_RESEARCHER` | Gather facts per sub-question via Tavily web search (or model knowledge if no Tavily key) — runs N times in parallel |
+| `AnalysisAgent` | `analyst.py` | Mistral | `mistral-large-latest` | `LCLG_PROJECT_ID_ANALYST` | Synthesize research findings into a coherent narrative |
+| `ComparatorAgent` | `comparator.py` | OpenAI + Anthropic + Gemini | `gpt-4o` / `claude-sonnet-4-6` / `gemini-2.5-flash` | `LCLG_PROJECT_ID_COMPARATOR` | Fan out same prompt to three providers in parallel via `ChatAiGateway` explicit mode (always); capture response, latency, and cost |
+| `ReportAgent` | `reporter.py` | Anthropic | `claude-sonnet-4-6` | `LCLG_PROJECT_ID_REPORTER` | Generate final structured HTML/Markdown report |
+
+Every agent's calls carry the same `workload_id` (`wl_research_report_demo`);
+each `Project ID env var` falls back to the shared `AXEMERE_PROJECT_ID` when
+unset. See [Workload and Project Registration](#workload-and-project-registration).
 
 ---
 
@@ -87,58 +93,74 @@ and grouped in the Axemere console independently of `workload_id`.
 
 ```python
 labels = {
-    "agent": "researcher",   # agent role name — matches workload suffix
-    "run_id": run_id,        # short UUID generated once per pipeline invocation
+    "agent": "researcher",   # agent role name
+    "run_id": run_id,        # 14-char local-time timestamp, generated once per pipeline invocation
 }
 ```
 
-[`project_id`](glossary.md#project-id) is **not** a label — it is set once via
-`AXEMERE_PROJECT_ID` and flows through `AiGatewayConfig.from_env()` to every call
-automatically. Labels are reserved for per-call metadata that isn't already a
-first-class [attribution](glossary.md#attribution) field.
+[`project_id`](glossary.md#project-id) is **not** a label — it is resolved
+once per agent role by `LCLGConfig.gateway_for(role)`, from that role's
+`LCLG_PROJECT_ID_<ROLE>` env var (falling back to `AXEMERE_PROJECT_ID`), and
+flows through to every call that role makes. Labels are reserved for per-call
+metadata that isn't already a first-class [attribution](glossary.md#attribution)
+field.
 
 The `run_id` label enables filtering all records from a single pipeline run in
-the Axemere console (e.g. `label:run_id=67a2fcc6`). It is set by `_llm.py`
-automatically on every call so agent code doesn't need to pass it explicitly.
+the Axemere console (e.g. `label:run_id=20260818145233`). `run_id` is generated
+once in `run_pipeline()` (`datetime.now().strftime("%Y%m%d%H%M%S")`) and set by
+`_llm.py` automatically on every call so agent code doesn't need to pass it
+explicitly. The same value also names the run's output directory
+(`output/<run_id>/`) — see [docs/report-format.md](report-format.md).
 
 ### Teaching comment template for attribution decisions
 
 ```python
 # [AXEMERE] attribution.labels — per-call metadata
 # We use labels for agent name and pipeline run ID (run_id).
-# run_id is a short UUID added by _llm.py to every call in a pipeline run,
-# enabling filtering all records from one run in the Axemere console.
+# run_id is a 14-char local-time timestamp added by _llm.py to every call in
+# a pipeline run, enabling filtering all records from one run in the Axemere
+# console; it also doubles as the run's output directory name.
 # project_id is intentionally NOT a label — it is a first-class attribution
-# field set via AXEMERE_PROJECT_ID / AiGatewayConfig.project_id.
+# field resolved per agent role via LCLGConfig.gateway_for(role).
 # Alternatives:
 #   A) Set default_project_id on the workload in the console — then the
 #      calling code never needs to specify project_id at all.
-#   B) Pass project_id per-call via AiGatewayConfig overrides — useful when
-#      different pipeline runs should bill to different projects.
+#   B) One project for the whole demo — simpler, but collapses all agents'
+#      spend into a single line item with no per-role cost breakdown.
 # Docs: https://axemere.ai/docs/attribution
 ```
 
 ---
 
-## Workload Registration
+## Workload and Project Registration
 
-In self-hosted mode, workloads must be registered with the gateway before use.
-In managed mode, workloads are created in the Axemere console.
+In self-hosted mode, workloads and projects must be registered with the
+gateway before use. In managed mode, both are created in the Axemere console.
 
-The five workload IDs used by this project:
+**One workload** is shared by all five agents — it identifies "the
+research-report pipeline" as a single call site:
 
 ```
-wl_lclg_planner
-wl_lclg_researcher
-wl_lclg_analyst
-wl_lclg_comparator
-wl_lclg_reporter
+wl_research_report_demo
 ```
 
-All are prefixed `wl_` per Axemere [workload](glossary.md#workload) naming
-conventions, and all share the same [`project_id`](glossary.md#project-id)
-(`AXEMERE_PROJECT_ID`) so the full pipeline cost is visible as a single project
-in the console.
+This defaults to the `WORKLOAD` constant in `src/lclg/config.py`, but can be
+overridden with the `AXEMERE_WORKLOAD_ID` environment variable.
+
+**Five projects**, one per agent role, give each agent its own
+cost/usage attribution and credential-scoping boundary:
+
+| Project ID | Agent | Env var override |
+|------------|-------|-------------------|
+| `prj_research_planner` | PlannerAgent | `LCLG_PROJECT_ID_PLANNER` |
+| `prj_research_researcher` | ResearchAgent | `LCLG_PROJECT_ID_RESEARCHER` |
+| `prj_research_analyst` | AnalysisAgent | `LCLG_PROJECT_ID_ANALYST` |
+| `prj_research_comparator` | ComparatorAgent | `LCLG_PROJECT_ID_COMPARATOR` |
+| `prj_research_reporter` | ReportAgent | `LCLG_PROJECT_ID_REPORTER` |
+
+Each falls back to the shared `AXEMERE_PROJECT_ID` when its env var is unset,
+so the demo runs out-of-the-box with just one project — see
+[docs/prerequisites.md](prerequisites.md) for console setup.
 
 ---
 

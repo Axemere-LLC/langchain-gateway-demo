@@ -25,10 +25,11 @@ environment.
 
 The pipeline demonstrates three distinct Axemere value propositions:
 
-1. **Per-agent attribution** — each agent declares its own
-   [`workload_id`](glossary.md#workload) and
-   [`labels`](glossary.md#attribution-labels), so cost and usage are tracked at
-   agent granularity in the console.
+1. **Per-agent attribution** — every agent shares one
+   [`workload_id`](glossary.md#workload) as the pipeline's call site, but each
+   is attributed to its own [`project_id`](glossary.md#project-id) plus
+   per-call [`labels`](glossary.md#attribution-labels), so cost and usage are
+   tracked at agent granularity in the console.
 2. **Model-tier routing** — cheap/fast models handle high-volume tasks; capable
    models handle synthesis. The gateway manages all provider credentials.
 3. **Multi-provider comparison** — the `ComparatorAgent` fans the same synthesis
@@ -44,16 +45,16 @@ The pipeline demonstrates three distinct Axemere value propositions:
 flowchart TD
     CLI([CLI / main.py]) --> Planner
 
-    subgraph Pipeline["Agent Pipeline"]
-        Planner["PlannerAgent<br>gpt-4o-mini<br>workload: wl_lclg_planner"]
+    subgraph Pipeline["Agent Pipeline (workload: wl_research_report_demo)"]
+        Planner["PlannerAgent<br>gpt-4o-mini<br>project: prj_research_planner"]
         Planner -->|sub-questions| Researcher
 
         subgraph Parallel["Parallel Research (one per sub-question)"]
-            Researcher["ResearchAgent × N<br>claude-haiku-4-5<br>workload: wl_lclg_researcher"]
+            Researcher["ResearchAgent × N<br>claude-haiku-4-5<br>project: prj_research_researcher"]
         end
 
         Researcher -->|findings| Analyst
-        Analyst["AnalysisAgent<br>mistral-large-latest<br>workload: wl_lclg_analyst"]
+        Analyst["AnalysisAgent<br>mistral-large-latest<br>project: prj_research_analyst"]
 
         Analyst -->|synthesis draft| Comparator
 
@@ -63,10 +64,10 @@ flowchart TD
             Comparator_GEM["Gemini<br>gemini-2.5-flash"]
         end
 
-        Comparator["ComparatorAgent<br>workload: wl_lclg_comparator"] --> Comparator_OAI & Comparator_ANT & Comparator_GEM
+        Comparator["ComparatorAgent<br>project: prj_research_comparator"] --> Comparator_OAI & Comparator_ANT & Comparator_GEM
 
         Comparator_OAI & Comparator_ANT & Comparator_GEM --> Reporter
-        Reporter["ReportAgent<br>claude-sonnet-4-6<br>workload: wl_lclg_reporter"]
+        Reporter["ReportAgent<br>claude-sonnet-4-6<br>project: prj_research_reporter"]
     end
 
     Reporter --> Report([HTML + Markdown Report])

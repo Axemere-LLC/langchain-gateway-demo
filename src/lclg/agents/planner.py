@@ -9,7 +9,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable, RunnableLambda
 
 from lclg.agents._llm import build_llm
-from lclg.config import WORKLOAD_PLANNER, LCLGConfig
+from lclg.config import LCLGConfig
 
 # [AXEMERE] model-tier routing — fast/cheap for decomposition
 # The PlannerAgent uses gpt-4o-mini because topic decomposition is a simple
@@ -39,9 +39,9 @@ def build_planner_chain(cfg: LCLGConfig) -> Runnable:
     """Return a chain that takes {topic, n} and returns a list[str] of sub-questions."""
     llm = build_llm(
         cfg,
+        role="planner",
         provider=PROVIDER,
         model=MODEL,
-        workload_id=WORKLOAD_PLANNER,
         labels={"agent": "planner"},
         max_tokens=512,  # short JSON array of sub-questions; well under 256 default
     )

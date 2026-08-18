@@ -117,13 +117,13 @@ def render_markdown(result: PipelineResult) -> str:
         "",
         "### By Agent",
         "",
-        "| Agent | Model | Provider | Workload | Tokens In | Tokens Out | Cost (USD) |",
-        "|-------|-------|----------|----------|-----------|------------|------------|",
+        "| Agent | Model | Provider | Project | Tokens In | Tokens Out | Cost (USD) |",
+        "|-------|-------|----------|---------|-----------|------------|------------|",
     ]
     for call in result.calls:
         lines.append(
             f"| {call.agent} | {call.model} | {call.provider} | "
-            f"`{call.workload_id}` | {call.tokens_in:,} | {call.tokens_out:,} | "
+            f"`{call.project_id}` | {call.tokens_in:,} | {call.tokens_out:,} | "
             f"${call.cost_usd} |"
         )
     lines += [
@@ -135,13 +135,13 @@ def render_markdown(result: PipelineResult) -> str:
     lines += [
         "## Attribution Breakdown",
         "",
-        "| Agent | Model | Provider | Workload | Record ID | Tokens In | Tokens Out | Cost (USD) | Decision |",
-        "|-------|-------|----------|----------|-----------|-----------|------------|------------|----------|",
+        "| Agent | Model | Provider | Project | Record ID | Tokens In | Tokens Out | Cost (USD) | Decision |",
+        "|-------|-------|----------|---------|-----------|-----------|------------|------------|----------|",
     ]
     for call in result.calls:
         lines.append(
             f"| {call.agent} | {call.model} | {call.provider} | "
-            f"`{call.workload_id}` | `{call.record_id[:8]}...` | "
+            f"`{call.project_id}` | `{call.record_id[:8]}...` | "
             f"{call.tokens_in:,} | {call.tokens_out:,} | ${call.cost_usd} | allow |"
         )
     lines += [

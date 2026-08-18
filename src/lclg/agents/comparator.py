@@ -14,7 +14,7 @@ from axemere.gateway.langchain import ChatAiGateway
 from langchain_core.messages import BaseMessage, HumanMessage
 from langchain_core.runnables import RunnableLambda, RunnableParallel
 
-from lclg.config import WORKLOAD_COMPARATOR, LCLGConfig
+from lclg.config import WORKLOAD, LCLGConfig
 
 
 # [AXEMERE] Gemini thinking workaround
@@ -37,19 +37,20 @@ class _ChatAiGatewayNoThinking(ChatAiGateway):
 
 # [AXEMERE] multi-provider comparison via RunnableParallel
 # RunnableParallel fans the same prompt to three providers simultaneously.
-# All three calls share a single workload_id (wl_lclg_comparator) so the
-# combined cost appears as one line in the console, with per-call detail
-# available in the Attribution Breakdown via the record_id on each generation.
-# Attribution labels distinguish the three providers: {"provider": "openai"} etc.
+# All three calls share the demo's single workload_id and the comparator's
+# project_id (prj_research_comparator), so the combined cost appears as one
+# line in the console, with per-call detail available in the Attribution
+# Breakdown via the record_id on each generation. Attribution labels
+# distinguish the three providers: {"provider": "openai"} etc.
 # Alternatives:
 #   A) Sequential calls — simpler but 3x slower; loses the latency comparison.
-#   B) Separate workload_id per provider — finer-grained console view but
-#      requires three workload registrations instead of one.
+#   B) Separate project_id per provider — finer-grained console view but
+#      requires three project registrations instead of one.
 # Docs: https://axemere.ai/docs/guides/configuration/workloads
 PROVIDERS = [
     {"key": "openai", "provider": "openai", "model": "gpt-4o"},
     {"key": "anthropic", "provider": "anthropic", "model": "claude-sonnet-4-6"},
-    {"key": "google", "provider": "google", "model": "gemini-2.5-flash"},
+    {"key": "gemini", "provider": "gemini", "model": "gemini-2.5-flash"},
 ]
 
 
@@ -88,13 +89,13 @@ def build_comparator_chain(cfg: LCLGConfig) -> RunnableLambda[Any, ComparatorRes
         labels: dict[str, str] = {"agent": "comparator", "provider": provider}
         if cfg.run_id:
             labels["run_id"] = cfg.run_id
-        # Use the no-thinking subclass for Google/Gemini; standard class for all others.
-        llm_cls = _ChatAiGatewayNoThinking if provider == "google" else ChatAiGateway
+        # Use the no-thinking subclass for Gemini; standard class for all others.
+        llm_cls = _ChatAiGatewayNoThinking if provider == "gemini" else ChatAiGateway
         llm = llm_cls(
             provider=provider,
             model=model,
-            config=cfg.gateway,
-            workload_id=WORKLOAD_COMPARATOR,
+            config=cfg.gateway_for("comparator"),
+            workload_id=WORKLOAD,
             labels=labels,
             max_tokens=1024,  # one provider response per call; sized for a full paragraph
         )

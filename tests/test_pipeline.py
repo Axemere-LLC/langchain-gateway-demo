@@ -47,7 +47,7 @@ class TestRunPipeline:
             results=[
                 _make_provider_result("openai"),
                 _make_provider_result("anthropic"),
-                _make_provider_result("google"),
+                _make_provider_result("gemini"),
             ],
         )
 

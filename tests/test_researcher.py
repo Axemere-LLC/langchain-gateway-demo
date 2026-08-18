@@ -57,17 +57,15 @@ class TestResearcherChain:
 
         assert result.source == "web_search"
 
-    def test_uses_correct_workload(self, cfg: LCLGConfig) -> None:
-        from lclg.config import WORKLOAD_RESEARCHER
-
+    def test_uses_correct_role(self, cfg: LCLGConfig) -> None:
         captured: list[str] = []
 
-        def fake_build(cfg, *, workload_id, **kw):
-            captured.append(workload_id)
+        def fake_build(cfg, *, role, **kw):
+            captured.append(role)
             return _make_mock_llm("ans")
 
         with patch("lclg.agents.researcher.build_llm", side_effect=fake_build):
             chain = build_researcher_chain(cfg)
             chain.invoke({"question": "Q?"})
 
-        assert captured[0] == WORKLOAD_RESEARCHER
+        assert captured[0] == "researcher"

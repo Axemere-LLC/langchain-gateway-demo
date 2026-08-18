@@ -41,16 +41,14 @@ class TestPlannerChain:
         assert len(result) == 2
         assert result[0] == "What is X?"
 
-    def test_uses_correct_workload(self, cfg: LCLGConfig) -> None:
-        from lclg.config import WORKLOAD_PLANNER
+    def test_uses_correct_role(self, cfg: LCLGConfig) -> None:
+        captured_role: list[str] = []
 
-        captured_workload: list[str] = []
-
-        def fake_build_llm(cfg, *, provider, model, workload_id, **kw):
-            captured_workload.append(workload_id)
+        def fake_build_llm(cfg, *, role, provider, model, **kw):
+            captured_role.append(role)
             return make_runnable_llm('["Q1?"]')
 
         with patch("lclg.agents.planner.build_llm", side_effect=fake_build_llm):
             build_planner_chain(cfg).invoke({"topic": "t", "n": 1})
 
-        assert captured_workload[0] == WORKLOAD_PLANNER
+        assert captured_role[0] == "planner"
