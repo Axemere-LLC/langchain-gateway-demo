@@ -36,6 +36,7 @@ def build_proxy_selfhosted(
     provider: str,
     model: str,
     workload_id: str,
+    project_id: str | None = None,
     labels: dict[str, str] | None = None,
     max_tokens: int = 1024,
 ) -> BaseChatModel:
@@ -45,6 +46,7 @@ def build_proxy_selfhosted(
     """
     agent_cfg = copy(cfg.gateway)
     agent_cfg.workload_id = workload_id
+    agent_cfg.project_id = project_id
 
     if provider == "openai":
         hook_client = httpx.Client()
@@ -81,6 +83,7 @@ def build_proxy_selfhosted(
         model=model,
         config=cfg.gateway,
         workload_id=workload_id,
+        project_id=project_id,
         labels=labels,
         max_tokens=max_tokens,
     )

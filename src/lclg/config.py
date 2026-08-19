@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import dataclasses
 import os
 from dataclasses import dataclass
 
@@ -15,12 +14,11 @@ from axemere.gateway import AiGatewayConfig
 # boundary and the credential-scoping boundary on the managed gateway, so each
 # agent's calls can be billed and credentialed independently.
 #
-# The Python SDK has no per-call project_id override on ChatAiGateway or
-# AiGatewayClient.execute() (unlike the TypeScript SDK's ExecuteParams) — passing
-# project_id as a stray kwarg would silently leak into the provider request body
-# instead of attribution. gateway_for() works around this by building a per-role
-# copy of the shared AiGatewayConfig via dataclasses.replace() before each agent's
-# ChatAiGateway is constructed.
+# ChatAiGateway (axemere-gateway-langchain >=0.3.0) accepts project_id as a
+# per-call constructor field, mirroring its existing workload_id override.
+# project_id_for() just resolves which project a role's calls belong to;
+# callers pass the result straight through to ChatAiGateway(project_id=...)
+# without touching the shared AiGatewayConfig.
 #
 # Alternatives:
 #   A) One workload per role (this demo's previous design) — filterable by role
@@ -91,20 +89,15 @@ class LCLGConfig:
             admin_token=admin_token,
         )
 
-    def gateway_for(self, role: str) -> AiGatewayConfig:
-        """Return a per-role copy of self.gateway with workload_id and project_id set.
+    def project_id_for(self, role: str) -> str | None:
+        """Resolve the project_id to attribute a role's gateway calls to.
 
-        role's project_id comes from its LCLG_PROJECT_ID_* env var, falling back to
-        the shared AXEMERE_PROJECT_ID (self.gateway.project_id) when unset — see the
+        Comes from the role's LCLG_PROJECT_ID_* env var, falling back to the
+        shared AXEMERE_PROJECT_ID (self.gateway.project_id) when unset — see the
         [AXEMERE] Workload vs project attribution comment above.
         """
         env_var = _ROLE_PROJECT_ENV[role]
-        project_id = os.environ.get(env_var) or self.gateway.project_id
-        # self.gateway.workload_id is already populated from AXEMERE_WORKLOAD_ID by
-        # AiGatewayConfig.from_env() when that var is set — only fall back to the
-        # WORKLOAD default here, don't clobber an explicit env override.
-        workload_id = self.gateway.workload_id or WORKLOAD
-        return dataclasses.replace(self.gateway, workload_id=workload_id, project_id=project_id)
+        return os.environ.get(env_var) or self.gateway.project_id
 
     @property
     def is_managed(self) -> bool:

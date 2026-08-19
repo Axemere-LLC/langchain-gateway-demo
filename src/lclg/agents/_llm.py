@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import dataclasses
-
 from langchain_core.language_models.chat_models import BaseChatModel
 
 from lclg.config import WORKLOAD, LCLGConfig
@@ -37,9 +35,9 @@ def build_llm(
 ) -> BaseChatModel:
     """Return a mode-appropriate LangChain chat model for the given provider.
 
-    Selects the builder for ``cfg.mode``, scopes ``cfg.gateway`` to ``role`` (see
-    ``LCLGConfig.gateway_for``), and merges the pipeline ``run_id`` into ``labels``
-    so every gateway record from this run can be filtered together.
+    Selects the builder for ``cfg.mode``, resolves ``role``'s project_id (see
+    ``LCLGConfig.project_id_for``), and merges the pipeline ``run_id`` into
+    ``labels`` so every gateway record from this run can be filtered together.
     """
     # [AXEMERE] run_id label — cross-agent run filtering in the console
     # run_id is generated once per pipeline invocation and set on LCLGConfig by
@@ -55,13 +53,13 @@ def build_llm(
     if cfg.run_id:
         effective_labels["run_id"] = cfg.run_id
 
-    role_cfg = dataclasses.replace(cfg, gateway=cfg.gateway_for(role))
     builder = _BUILDERS[cfg.mode]
     return builder(
-        role_cfg,
+        cfg,
         provider=provider,
         model=model,
         workload_id=WORKLOAD,
+        project_id=cfg.project_id_for(role),
         labels=effective_labels,
         max_tokens=max_tokens,
     )

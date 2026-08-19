@@ -115,7 +115,9 @@ and chargeback. This project assigns a distinct project per agent role
 (`prj_research_planner`, `prj_research_researcher`, etc.), each resolved from
 its own `LCLG_PROJECT_ID_<ROLE>` environment variable and falling back to the
 shared `AXEMERE_PROJECT_ID` when unset. Resolution happens once per role via
-`LCLGConfig.gateway_for(role)`. Not a label.
+`LCLGConfig.project_id_for(role)`, whose result is passed straight through as
+`ChatAiGateway(project_id=...)` — a per-call override supported natively by
+`axemere-gateway-langchain>=0.3.0`. Not a label.
 
 Used in: [agents.md](agents.md#attribution-labels), [gateway-integration.md](gateway-integration.md#attribution)
 

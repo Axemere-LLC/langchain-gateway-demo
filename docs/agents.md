@@ -19,7 +19,7 @@ All five agents share one [`workload_id`](glossary.md#workload)
 (`wl_research_report_demo`) as the call site for the whole pipeline. Cost and
 usage are instead tracked at agent granularity via a distinct
 [`project_id`](glossary.md#project-id) per agent, resolved by
-`LCLGConfig.gateway_for(role)`.
+`LCLGConfig.project_id_for(role)`.
 
 Agents are implemented in `src/lclg/agents/`, one file per agent, each
 exporting a `build_<name>_chain(cfg: LCLGConfig)` function that returns a
@@ -99,7 +99,7 @@ labels = {
 ```
 
 [`project_id`](glossary.md#project-id) is **not** a label — it is resolved
-once per agent role by `LCLGConfig.gateway_for(role)`, from that role's
+once per agent role by `LCLGConfig.project_id_for(role)`, from that role's
 `LCLG_PROJECT_ID_<ROLE>` env var (falling back to `AXEMERE_PROJECT_ID`), and
 flows through to every call that role makes. Labels are reserved for per-call
 metadata that isn't already a first-class [attribution](glossary.md#attribution)
@@ -121,7 +121,7 @@ explicitly. The same value also names the run's output directory
 # a pipeline run, enabling filtering all records from one run in the Axemere
 # console; it also doubles as the run's output directory name.
 # project_id is intentionally NOT a label — it is a first-class attribution
-# field resolved per agent role via LCLGConfig.gateway_for(role).
+# field resolved per agent role via LCLGConfig.project_id_for(role).
 # Alternatives:
 #   A) Set default_project_id on the workload in the console — then the
 #      calling code never needs to specify project_id at all.

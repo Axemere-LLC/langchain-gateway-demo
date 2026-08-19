@@ -244,7 +244,7 @@ def run_pipeline(topic: str, cfg: LCLGConfig) -> PipelineResult:
             callbacks=[
                 _MeteringCallback(
                     "planner",
-                    cfg.gateway_for("planner").project_id or "",
+                    cfg.project_id_for("planner") or "",
                     result.calls,
                     t0,
                     **cb_kwargs,
@@ -274,7 +274,7 @@ def run_pipeline(topic: str, cfg: LCLGConfig) -> PipelineResult:
     #      but requires all sub-questions upfront and loses per-call error isolation.
     # Docs: https://axemere.ai/docs/guides/developer-integration
     research_results: list[ResearchResult] = [None] * len(result.sub_questions)  # type: ignore
-    researcher_project_id = cfg.gateway_for("researcher").project_id or ""
+    researcher_project_id = cfg.project_id_for("researcher") or ""
     with ThreadPoolExecutor(max_workers=len(result.sub_questions)) as pool:
         futures = {
             pool.submit(
@@ -315,7 +315,7 @@ def run_pipeline(topic: str, cfg: LCLGConfig) -> PipelineResult:
     # 30s ConnectorTimeout, this frequently exceeds the limit. Streaming is
     # exempt from ConnectorTimeout — the same pattern used for the reporter.
     analyst_cb = _MeteringCallback(
-        "analyst", cfg.gateway_for("analyst").project_id or "", result.calls, t0, **cb_kwargs
+        "analyst", cfg.project_id_for("analyst") or "", result.calls, t0, **cb_kwargs
     )
     analyst_chunks: list[str] = []
     for chunk in analyst.stream(
@@ -340,7 +340,7 @@ def run_pipeline(topic: str, cfg: LCLGConfig) -> PipelineResult:
         print(f"[comparator] complete — {providers_str} ({comparator_ms}ms)")
         # Comparator reads metering directly from generation_info (not via callback)
         # because it uses ChatAiGateway._generate() directly for full response access.
-        comparator_project_id = cfg.gateway_for("comparator").project_id or ""
+        comparator_project_id = cfg.project_id_for("comparator") or ""
         for pr in result.comparison.results:
             result.calls.append(
                 AgentCall(
@@ -396,7 +396,7 @@ def run_pipeline(topic: str, cfg: LCLGConfig) -> PipelineResult:
     # connection is never cancelled. The _MeteringCallback captures the
     # gateway_metering SSE event injected before message_stop.
     reporter_cb = _MeteringCallback(
-        "reporter", cfg.gateway_for("reporter").project_id or "", result.calls, t0, **cb_kwargs
+        "reporter", cfg.project_id_for("reporter") or "", result.calls, t0, **cb_kwargs
     )
     chunks: list[str] = []
     for chunk in reporter.stream(reporter_input, config=RunnableConfig(callbacks=[reporter_cb])):

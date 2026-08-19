@@ -32,8 +32,11 @@ dependencies = [
     # failed either at SDK-side validation or gateway-side routing depending on
     # which literal was used. 0.2.1 adds "gemini" as the canonical provider ID
     # (with "google" kept only as a deprecated alias).
-    "axemere-gateway>=0.2.1",
-    "axemere-gateway-langchain>=0.2.1",
+    # 0.3.0 adds the per-call project_id override on ChatAiGateway/AiGatewayClient
+    # that config.py's project_id_for() relies on (previously worked around via
+    # dataclasses.replace() on a per-role AiGatewayConfig copy).
+    "axemere-gateway>=0.3.0",
+    "axemere-gateway-langchain>=0.3.0",
 ]
 
 [project.optional-dependencies]

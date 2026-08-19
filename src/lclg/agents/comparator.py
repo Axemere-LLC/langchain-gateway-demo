@@ -94,8 +94,9 @@ def build_comparator_chain(cfg: LCLGConfig) -> RunnableLambda[Any, ComparatorRes
         llm = llm_cls(
             provider=provider,
             model=model,
-            config=cfg.gateway_for("comparator"),
+            config=cfg.gateway,
             workload_id=WORKLOAD,
+            project_id=cfg.project_id_for("comparator"),
             labels=labels,
             max_tokens=1024,  # one provider response per call; sized for a full paragraph
         )

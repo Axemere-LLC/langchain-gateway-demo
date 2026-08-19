@@ -35,6 +35,7 @@ def build_explicit_managed(
     provider: str,
     model: str,
     workload_id: str,
+    project_id: str | None = None,
     labels: dict[str, str] | None = None,
     max_tokens: int = 1024,
 ) -> ChatAiGateway:
@@ -44,6 +45,7 @@ def build_explicit_managed(
         model=model,
         config=cfg.gateway,
         workload_id=workload_id,
+        project_id=project_id,
         labels=labels,
         max_tokens=max_tokens,
     )

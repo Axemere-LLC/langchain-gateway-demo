@@ -43,6 +43,7 @@ def build_proxy_managed(
     provider: str,
     model: str,
     workload_id: str,
+    project_id: str | None = None,
     labels: dict[str, str] | None = None,
     max_tokens: int = 1024,
 ) -> BaseChatModel:
@@ -50,10 +51,11 @@ def build_proxy_managed(
 
     Gemini is not supported in proxy mode; falls back to ChatAiGateway explicit mode.
     """
-    # Inject per-agent workload into the config for the proxy headers.
+    # Inject per-agent workload/project into the config for the proxy headers.
     # We create a shallow override rather than modifying the shared cfg.gateway.
     agent_cfg = copy(cfg.gateway)
     agent_cfg.workload_id = workload_id
+    agent_cfg.project_id = project_id
 
     if provider == "openai":
         # [AXEMERE] Proxy mode record-ID capture — OpenAI
@@ -125,6 +127,7 @@ def build_proxy_managed(
         model=model,
         config=cfg.gateway,
         workload_id=workload_id,
+        project_id=project_id,
         labels=labels,
         max_tokens=max_tokens,
     )
