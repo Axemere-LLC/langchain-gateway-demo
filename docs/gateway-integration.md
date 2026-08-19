@@ -250,7 +250,7 @@ In managed mode, the account is bound server-side from the gateway token.
 flowchart TD
     KEY["Gateway Token<br>(managed mode)"] -->|binds| ACCT["account_id"]
     CFG["LCLGConfig.project_id_for(role)<br>LCLG_PROJECT_ID_&lt;ROLE&gt; or AXEMERE_PROJECT_ID"] -->|sets| PROJ["project_id"]
-    WORKLOAD_CONST["WORKLOAD constant (config.py)"] -->|sets, shared| WL["workload_id"]
+    WORKLOAD_RESOLVE["LCLGConfig.workload_id<br>AXEMERE_WORKLOAD_ID or WORKLOAD constant"] -->|sets, shared| WL["workload_id"]
     AGENT["Agent code"] -->|sets per-call| LABELS["attribution.labels"]
 
     ACCT & PROJ & WL & LABELS --> REC["Execution Record<br>(stored + metered)"]
@@ -258,7 +258,7 @@ flowchart TD
 
 | Field | Set by | Scope |
 |-------|--------|-------|
-| `workload_id` | The `WORKLOAD` constant (`wl_research_report_demo`) in `src/lclg/config.py`, passed as every agent's `ChatAiGateway(workload_id=...)` — shared by every agent. **Known gap:** `AiGatewayConfig.from_env()` reads `AXEMERE_WORKLOAD_ID` into `cfg.gateway.workload_id`, but agent code currently passes the `WORKLOAD` constant as a per-call override regardless, which takes precedence — so `AXEMERE_WORKLOAD_ID` has no effect today. Tracked as a follow-up, not yet fixed. | Whole pipeline (call site) |
+| `workload_id` | `LCLGConfig.workload_id` — `AXEMERE_WORKLOAD_ID` (read into `cfg.gateway.workload_id` by `AiGatewayConfig.from_env()`) when set, falling back to the `WORKLOAD` constant (`wl_research_report_demo`) in `src/lclg/config.py` otherwise. Passed as every agent's `ChatAiGateway(workload_id=...)` — shared by every agent. | Whole pipeline (call site) |
 | `project_id` | `LCLG_PROJECT_ID_<ROLE>` env var, falling back to `AXEMERE_PROJECT_ID`, resolved per role by `LCLGConfig.project_id_for(role)` and passed as `ChatAiGateway(project_id=...)` | Agent / billing chargeback |
 | `labels` | Agent code — `agent`, `run_id` | Per-call metadata |
 
@@ -278,7 +278,7 @@ quick overview.
 | `LCLG_MODE` | No | `explicit-managed` | `explicit-managed` \| `explicit-selfhosted` \| `proxy-managed` \| `proxy-selfhosted` |
 | `AXEMERE_GATEWAY_TOKEN` | Managed modes | — | Axemere gateway bearer token; not required for self-hosted modes |
 | `AXEMERE_GATEWAY_URL` | No | `https://us.gw.axemere.ai` | Override to `http://localhost:7080` for self-hosted / Free Gateway |
-| `AXEMERE_WORKLOAD_ID` | No | `wl_research_report_demo` | Read by `AiGatewayConfig.from_env()` into `cfg.gateway.workload_id`, but not currently consulted — agent code always passes the `WORKLOAD` constant from `src/lclg/config.py` as `ChatAiGateway`'s per-call `workload_id` override, which takes precedence. See the Attribution table above. |
+| `AXEMERE_WORKLOAD_ID` | No | `wl_research_report_demo` | Read by `AiGatewayConfig.from_env()` into `cfg.gateway.workload_id`; `LCLGConfig.workload_id` prefers it over the `WORKLOAD` constant from `src/lclg/config.py` when set. See the Attribution table above. |
 | `AXEMERE_PROJECT_ID` | Yes | — | Fallback project ID used by any agent role without its own `LCLG_PROJECT_ID_*` override below |
 | `LCLG_PROJECT_ID_PLANNER` | No | `AXEMERE_PROJECT_ID` | Project ID for PlannerAgent |
 | `LCLG_PROJECT_ID_RESEARCHER` | No | `AXEMERE_PROJECT_ID` | Project ID for ResearchAgent |

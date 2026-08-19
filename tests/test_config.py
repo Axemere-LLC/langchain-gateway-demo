@@ -1,4 +1,4 @@
-"""Tests for LCLGConfig.project_id_for() — per-role project_id resolution."""
+"""Tests for LCLGConfig.project_id_for() and LCLGConfig.workload_id."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import os
 from collections.abc import Iterator
 
 import pytest
+from axemere.gateway import AiGatewayConfig
 
 from lclg.config import LCLGConfig
 
@@ -45,3 +46,24 @@ class TestProjectIdFor:
         os.environ["LCLG_PROJECT_ID_PLANNER"] = "prj_research_planner"
         cfg.project_id_for("planner")
         assert cfg.gateway.project_id != "prj_research_planner"
+
+
+class TestWorkloadId:
+    def _cfg(self, workload_id: str | None) -> LCLGConfig:
+        gateway = AiGatewayConfig(
+            gateway_url="http://localhost:7080",
+            gateway_token=None,
+            workload_id=workload_id,
+            project_id="prj_test",
+            customer_id="",
+            account_id="",
+        )
+        return LCLGConfig(gateway=gateway, mode="explicit-selfhosted")
+
+    def test_falls_back_to_workload_constant_when_env_unset(self) -> None:
+        cfg = self._cfg(workload_id=None)
+        assert cfg.workload_id == "wl_research_report_demo"
+
+    def test_axemere_workload_id_env_overrides_constant(self) -> None:
+        cfg = self._cfg(workload_id="wl_custom_from_env")
+        assert cfg.workload_id == "wl_custom_from_env"

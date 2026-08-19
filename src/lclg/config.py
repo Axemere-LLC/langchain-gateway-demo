@@ -100,6 +100,17 @@ class LCLGConfig:
         return os.environ.get(env_var) or self.gateway.project_id
 
     @property
+    def workload_id(self) -> str:
+        """Resolve the workload_id every agent's calls are attributed under.
+
+        AXEMERE_WORKLOAD_ID (self.gateway.workload_id, read by
+        AiGatewayConfig.from_env()) is this project's documented mechanism for
+        overriding the demo's default workload — it must take precedence over
+        the WORKLOAD constant, not the other way around.
+        """
+        return self.gateway.workload_id or WORKLOAD
+
+    @property
     def is_managed(self) -> bool:
         """True for modes that use the Axemere managed cloud gateway."""
         return self.mode.endswith("-managed")

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from langchain_core.language_models.chat_models import BaseChatModel
 
-from lclg.config import WORKLOAD, LCLGConfig
+from lclg.config import LCLGConfig
 from lclg.modes import (
     build_explicit_managed,
     build_explicit_selfhosted,
@@ -58,7 +58,7 @@ def build_llm(
         cfg,
         provider=provider,
         model=model,
-        workload_id=WORKLOAD,
+        workload_id=cfg.workload_id,
         project_id=cfg.project_id_for(role),
         labels=effective_labels,
         max_tokens=max_tokens,

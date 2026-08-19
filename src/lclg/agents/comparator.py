@@ -14,7 +14,7 @@ from axemere.gateway.langchain import ChatAiGateway
 from langchain_core.messages import BaseMessage, HumanMessage
 from langchain_core.runnables import RunnableLambda, RunnableParallel
 
-from lclg.config import WORKLOAD, LCLGConfig
+from lclg.config import LCLGConfig
 
 
 # [AXEMERE] Gemini thinking workaround
@@ -95,7 +95,7 @@ def build_comparator_chain(cfg: LCLGConfig) -> RunnableLambda[Any, ComparatorRes
             provider=provider,
             model=model,
             config=cfg.gateway,
-            workload_id=WORKLOAD,
+            workload_id=cfg.workload_id,
             project_id=cfg.project_id_for("comparator"),
             labels=labels,
             max_tokens=1024,  # one provider response per call; sized for a full paragraph
