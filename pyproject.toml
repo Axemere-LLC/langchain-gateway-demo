@@ -35,8 +35,14 @@ dependencies = [
     # 0.3.0 adds the per-call project_id override on ChatAiGateway/AiGatewayClient
     # that config.py's project_id_for() relies on (previously worked around via
     # dataclasses.replace() on a per-role AiGatewayConfig copy).
-    "axemere-gateway>=0.3.0",
-    "axemere-gateway-langchain>=0.3.0",
+    # 2.0.0: AXEMERE_LABELS is now actually read instead of silently ignored,
+    # and fixes the vertex host (was 404ing on every Gemini-via-Vertex call).
+    # 2.0.1: fixes a reasoning-model content-extraction bug (axemere-sdks#56) —
+    # list-shaped delta content ({"type": "thinking"/"text", ...}) was returned
+    # raw instead of having its text extracted, silently dropping the real answer.
+    # Pinned exact, not a floor, per repo policy.
+    "axemere-gateway==2.0.1",
+    "axemere-gateway-langchain==2.0.1",
 ]
 
 [project.optional-dependencies]
