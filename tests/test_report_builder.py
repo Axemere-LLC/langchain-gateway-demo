@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from lclg.agents.comparator import ComparatorResult, ProviderResult
+from lclg.agents import reporter as reporter_agent
+from lclg.agents.comparator import PROVIDERS, ComparatorResult, ProviderResult
 from lclg.agents.researcher import ResearchResult
 from lclg.pipeline import AgentCall, PipelineResult
 from lclg.report.builder import _from_json, _to_json, build_report
@@ -127,6 +128,21 @@ class TestBuildReport:
         md = paths["markdown"].read_text()
         assert "$" in md
         assert result.run_id in md
+
+    def test_html_pipeline_diagram_matches_agent_config(self, tmp_path: Path) -> None:
+        """The HTML template's Mermaid diagram hardcodes each agent's model as static
+        text (unlike the Markdown renderer, which builds it from the real run data) —
+        it silently drifted out of sync with comparator.py/reporter.py once (gemini-1.5-pro
+        and gpt-4o, long after both agents moved on). Pin the diagram against the real
+        agent config so a future model change fails this test instead of just the demo's
+        published example."""
+        result = _make_result()
+        paths = build_report(result, str(tmp_path))
+        html = paths["html"].read_text()
+
+        for provider in PROVIDERS:
+            assert provider["model"] in html, f"diagram missing current {provider['key']} model"
+        assert reporter_agent.MODEL in html, "diagram missing current reporter model"
 
 
 class TestJsonRoundtrip:
