@@ -143,9 +143,9 @@ output/
 
 ## Example output
 
-**[→ View example report (rendered HTML)](https://axemere-llc.github.io/langchain-gateway-demo/examples/llm-production-costs/report.html)** — *The hidden costs of running LLMs in production: latency, token economics, and provider lock-in*
+**[→ View example report (rendered HTML)](https://axemere-llc.github.io/langchain-gateway-demo/examples/vector-database-rag/report.html)** — *Comparing vector database options for a mid-sized RAG application*
 
-Also viewable [on GitHub](examples/llm-production-costs/) (Markdown, renders in browser).
+Also viewable [on GitHub](examples/vector-database-rag/) (Markdown, renders in browser).
 
 The report includes:
 
@@ -156,7 +156,7 @@ The report includes:
 - **Executive report** — final synthesis from the Reporter agent
 - **Attribution breakdown** — every gateway call with workload, record ID, and cost
 
-The [HTML version](examples/llm-production-costs/report.html) (download and open locally) renders with syntax highlighting, a Mermaid pipeline diagram, and a full cost dashboard.
+The [HTML version](examples/vector-database-rag/report.html) (download and open locally) renders with syntax highlighting, a Mermaid pipeline diagram, and a full cost dashboard.
 
 ---
 

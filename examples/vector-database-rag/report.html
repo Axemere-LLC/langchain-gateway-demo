@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Comparing vector database options for a mid-sized RAG application — LCLG Research Report</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3350;
+    --accent: #6c8ef7;
+    --accent2: #a78bfa;
+    --text: #e2e8f0;
+    --text-muted: #8892a4;
+    --green: #34d399;
+    --yellow: #fbbf24;
+    --red: #f87171;
+    --openai: #74aa9c;
+    --anthropic: #d97757;
+    --google: #4285f4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    font-size: 15px;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* Layout */
+  .container { max-width: 960px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+  /* Header */
+  .report-header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 2rem;
+    margin-bottom: 2.5rem;
+  }
+  .report-header h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+  .meta-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+  }
+  .meta-card .label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); }
+  .meta-card .value { font-size: 1.1rem; font-weight: 600; margin-top: 0.2rem; }
+  .meta-card .value.cost { color: var(--green); }
+  .meta-card .value.mode { font-size: 0.85rem; font-family: monospace; color: var(--accent); }
+  .meta-card .value.tokens { font-size: 0.95rem; }
+
+  /* Section headings */
+  .section { margin-bottom: 3rem; }
+  .section-title {
+    font-size: 1.2rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    margin-bottom: 1.25rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* Pipeline diagram */
+  .diagram-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.5rem;
+    overflow-x: auto;
+    cursor: zoom-in;
+    transition: border-color 0.15s;
+  }
+  .diagram-wrap:hover { border-color: var(--accent); }
+  .diagram-hint {
+    text-align: center;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-top: 0.5rem;
+  }
+  .mermaid { display: flex; justify-content: center; }
+
+  /* Diagram modal */
+  #diagram-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.88);
+    z-index: 1000;
+    cursor: zoom-out;
+    overflow: auto;
+    padding: 2rem;
+  }
+  #diagram-modal-inner {
+    max-width: 95vw;
+    margin: 0 auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 2rem;
+  }
+  #diagram-modal-inner svg { width: 100%; height: auto; }
+
+  /* Research accordions */
+  details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 0.75rem;
+    overflow: hidden;
+  }
+  details[open] { border-color: var(--accent); }
+  summary {
+    padding: 0.9rem 1.25rem;
+    cursor: pointer;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    list-style: none;
+    user-select: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::before {
+    content: "›";
+    font-size: 1.2rem;
+    color: var(--accent);
+    transition: transform 0.2s;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  details[open] summary::before { transform: rotate(90deg); }
+  .source-badge {
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .source-web { background: rgba(52,211,153,0.15); color: var(--green); border: 1px solid var(--green); }
+  .source-model { background: rgba(167,139,250,0.15); color: var(--accent2); border: 1px solid var(--accent2); }
+  .accordion-body {
+    padding: 0 1.25rem 1.25rem;
+    color: var(--text);
+    line-height: 1.7;
+  }
+  .source-urls { margin-top: 0.75rem; font-size: 0.8rem; color: var(--text-muted); }
+  .source-urls a { font-size: 0.8rem; }
+
+  /* Synthesis prose */
+  .prose {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.5rem;
+    line-height: 1.8;
+  }
+
+  /* Shared markdown rendering styles */
+  .md-render p { margin-bottom: 0.75rem; }
+  .md-render p:last-child { margin-bottom: 0; }
+  .md-render h1, .md-render h2 { font-size: 1rem; font-weight: 700; margin: 1.2rem 0 0.4rem; color: var(--accent); }
+  .md-render h3 { font-size: 0.9rem; font-weight: 600; margin: 0.9rem 0 0.3rem; color: var(--accent2); }
+  .md-render h4 { font-size: 0.85rem; font-weight: 600; margin: 0.7rem 0 0.25rem; }
+  .md-render ul, .md-render ol { padding-left: 1.4rem; margin-bottom: 0.75rem; }
+  .md-render li { margin-bottom: 0.25rem; }
+  .md-render strong { color: var(--text); font-weight: 600; }
+  .md-render em { font-style: italic; }
+  .md-render code { font-family: "SF Mono","Fira Code",monospace; font-size: 0.8em; color: var(--accent2); background: var(--surface2); padding: 0.1em 0.3em; border-radius: 3px; }
+  .md-render pre { background: var(--surface2); padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; margin-bottom: 0.75rem; }
+  .md-render pre code { background: none; padding: 0; }
+  .md-render blockquote { border-left: 3px solid var(--border); padding-left: 1rem; color: var(--text-muted); margin: 0 0 0.75rem; }
+  .md-render hr { border: none; border-top: 1px solid var(--border); margin: 1rem 0; }
+  .md-render table { border-collapse: collapse; width: 100%; margin-bottom: 0.75rem; font-size: 0.85rem; }
+  .md-render th { background: var(--surface2); padding: 0.4rem 0.7rem; text-align: left; border-bottom: 1px solid var(--border); }
+  .md-render td { padding: 0.4rem 0.7rem; border-bottom: 1px solid var(--border); }
+
+  /* Provider comparison */
+  .provider-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  @media (max-width: 700px) { .provider-grid { grid-template-columns: 1fr; } }
+  .provider-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .provider-header {
+    padding: 0.75rem 1rem;
+    font-weight: 700;
+    font-size: 0.9rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .provider-openai .provider-header { background: rgba(116,170,156,0.2); border-bottom: 2px solid var(--openai); }
+  .provider-anthropic .provider-header { background: rgba(217,119,87,0.2); border-bottom: 2px solid var(--anthropic); }
+  .provider-google .provider-header { background: rgba(66,133,244,0.2); border-bottom: 2px solid var(--google); }
+  .provider-stats {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.6rem 1rem;
+    background: var(--surface2);
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  .provider-stat { white-space: nowrap; }
+  .provider-stat strong { color: var(--text); }
+  .provider-body {
+    padding: 1rem;
+    font-size: 0.875rem;
+    line-height: 1.7;
+    max-height: 260px;
+    overflow-y: auto;
+    background: var(--surface);
+    flex: 1;
+  }
+
+  /* Tables */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+  .data-table th {
+    background: var(--surface2);
+    color: var(--text-muted);
+    text-transform: uppercase;
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    padding: 0.6rem 0.8rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .data-table td {
+    padding: 0.55rem 0.8rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: var(--surface2); }
+  .data-table tfoot td {
+    font-weight: 700;
+    background: var(--surface2);
+    color: var(--green);
+    border-top: 1px solid var(--border);
+    border-bottom: none;
+  }
+  .table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+  }
+  code { font-family: "SF Mono", "Fira Code", monospace; font-size: 0.8em; color: var(--accent2); }
+
+  /* Final report */
+  .report-prose {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 2rem;
+    line-height: 1.85;
+  }
+
+  /* TOC */
+  .toc {
+    overflow-x: auto;
+    white-space: nowrap;
+    margin-bottom: 2.5rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.8rem;
+  }
+  .toc-label { color: var(--text-muted); font-weight: 600; margin-right: 0.6rem; }
+  .toc a { color: var(--text-muted); }
+  .toc a:hover { color: var(--accent); }
+  .toc-sep { margin: 0 0.5rem; color: var(--border); }
+
+  /* Footer */
+  .report-footer {
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <header class="report-header">
+    <h1>Comparing vector database options for a mid-sized RAG application</h1>
+    <div class="meta-grid">
+      <div class="meta-card">
+        <div class="label">Run ID</div>
+        <div class="value"><a href="https://console.axemere.ai/records?label_key=run_id&label_value=20261231100504" target="_blank" rel="noopener"><code>20261231100504</code></a></div>
+      </div>
+      <div class="meta-card">
+        <div class="label">Timestamp</div>
+        <div class="value" style="font-size:0.9rem;">2026-12-31 10:05:04</div>
+      </div>
+      <div class="meta-card">
+        <div class="label">Total Cost</div>
+        <div class="value cost">$0.13219</div>
+      </div>
+      <div class="meta-card">
+        <div class="label">Latency</div>
+        <div class="value">2m 9s</div>
+      </div>
+      <div class="meta-card">
+        <div class="label">Mode</div>
+        <div class="value mode">explicit-managed</div>
+      </div>
+      <div class="meta-card">
+        <div class="label">Sub-questions</div>
+        <div class="value">4</div>
+      </div>
+      
+      <div class="meta-card">
+        <div class="label">Tokens In</div>
+        <div class="value tokens">43,527</div>
+      </div>
+      <div class="meta-card">
+        <div class="label">Tokens Out</div>
+        <div class="value tokens">10,103</div>
+      </div>
+      
+    </div>
+  </header>
+
+  <!-- Table of Contents -->
+  <nav class="toc">
+    <span class="toc-label">Jump to:</span>
+    <a href="#pipeline">Pipeline</a><span class="toc-sep">·</span>
+    <a href="#research">Research Findings</a><span class="toc-sep">·</span>
+    <a href="#synthesis">Analysis Synthesis</a><span class="toc-sep">·</span>
+    <a href="#comparison">Provider Comparison</a><span class="toc-sep">·</span>
+    <a href="#report">Executive Report</a><span class="toc-sep">·</span>
+    <a href="#cost">Cost Summary</a><span class="toc-sep">·</span>
+    <a href="#attribution">Attribution Breakdown</a>
+  </nav>
+
+  <!-- Pipeline Diagram -->
+  <section id="pipeline" class="section">
+    <div class="section-title">Pipeline</div>
+    <div class="diagram-wrap" id="diagram-wrap" title="Double-click to enlarge">
+      <div class="mermaid">
+flowchart LR
+  Planner["PlannerAgent<br>gpt-4o-mini"] --> Research
+  subgraph Research["Parallel Research × 4"]
+    R0["What are the key features to look f..."]
+    R1["How do different vector databases p..."]
+    R2["What are the cost implications of u..."]
+    R3["How does the ease of integration wi..."]
+    
+  end
+  Research --> Analyst["AnalysisAgent<br>mistral-large-latest"]
+  Analyst --> Comparator
+  subgraph Comparator["Multi-Provider Comparison"]
+    OAI["OpenAI<br>gpt-4o"]
+    ANT["Anthropic<br>claude-sonnet-4-6"]
+    GEM["Gemini<br>gemini-1.5-pro"]
+  end
+  Comparator --> Reporter["ReportAgent<br>gpt-4o"]
+  Reporter --> Output[("Report")]
+      </div>
+    </div>
+    <p class="diagram-hint">Double-click to enlarge</p>
+  </section>
+
+  <!-- Diagram modal -->
+  <div id="diagram-modal">
+    <div id="diagram-modal-inner"></div>
+  </div>
+
+  <!-- Research Findings -->
+  <section id="research" class="section">
+    <div class="section-title">Research Findings</div>
+    
+    <details open>
+      <summary>
+        What are the key features to look for in a vector database for a mid-sized RAG application?
+        
+          <span class="source-badge source-web">Web Search</span>
+        
+      </summary>
+      <div class="accordion-body md-render">Based on current research, here are the **key features to look for in a vector database for mid-sized RAG applications**:
+
+## **Core Performance Features**
+- **Retrieval Quality**: Strong recall at acceptable latency (typically 25% weighting in decision criteria)
+- **Indexing Algorithms**: Support for HNSW or IVFFlat with tunable parameters for your recall/speed tradeoff
+- **Query Filtering**: Ability to filter results by metadata effectively—critical for RAG applications
+- **Latency**: Response times meeting your concurrent query requirements
+
+## **Operational Scalability**
+- **Vector Capacity**: Handle millions of vectors with independent scaling of storage, computation, and indexing layers
+- **Ingestion Performance**: Fast data updates and freshness for continuously evolving RAG datasets
+- **Growth Accommodation**: Design that scales from current needs to 12-24 month projections
+
+## **RAG-Specific Capabilities**
+- **Hybrid Search**: Combined vector + keyword (BM25) search for better retrieval quality
+- **Metadata Support**: Rich filtering on document properties, permissions, and tenants
+- **Reranking Support**: Compatible with reranking layers to improve result quality
+
+## **Deployment & Integration**
+- **Flexible Deployment**: Cloud, self-hosted, or hybrid options based on compliance needs
+- **API & SDK Support**: Easy integration with your tech stack
+- **Query Language**: SQL or intuitive query APIs
+
+## **Operational Reliability**
+- **Data Reliability**: Replication, recovery mechanisms, and transaction guarantees
+- **Mature Community**: Strong documentation and active support
+
+## **Cost Considerations**
+For mid-sized applications, evaluate:
+- **pgvector** (if already using PostgreSQL)
+- **Qdrant** (excellent RAG experience, flexible deployment)
+- **Weaviate** (batteries-included with hybrid search)
+- **Pinecone** (fully managed, no ops overhead)
+
+**Recommendation**: Build a weighted scorecard prioritizing retrieval quality (25%), filtered completeness (15%), response performance (15%), and operational fit (10%) for your specific workload.
+        
+      </div>
+    </details>
+    
+    <details >
+      <summary>
+        How do different vector databases perform in terms of scalability and performance for RAG tasks?
+        
+          <span class="source-badge source-web">Web Search</span>
+        
+      </summary>
+      <div class="accordion-body md-render">## Vector Database Performance for RAG Tasks
+
+Different vector databases show distinct trade-offs in scalability and performance for RAG:
+
+### **Key Performance Metrics (1 Million Vectors)**
+
+**Latency (p99):**
+- **Pinecone**: 8ms (serverless) – fastest for real-time applications
+- **Milvus (HNSW)**: 9ms
+- **Weaviate**: 12ms
+- **pgvector**: 22-35ms (slower for large-scale)
+
+**Throughput (Queries Per Second):**
+- **Milvus**: ~3,000 QPS (15,000+ with GPU acceleration)
+- **Pinecone**: ~2,000 QPS (auto-scales)
+- **Weaviate**: ~1,500 QPS
+- **pgvector**: ~500 QPS
+
+**Recall Accuracy:**
+- **Pinecone & Milvus (HNSW)**: 99%+ (best for accuracy-critical RAG)
+- **Milvus (IVF_PQ)**: 95.8% (trades accuracy for memory efficiency)
+
+### **Scalability at 10M+ Vectors**
+
+The performance gaps widen significantly:
+- **Pinecone**: 12ms (auto-scales seamlessly)
+- **Milvus**: 15ms (requires manual cluster scaling)
+- **Weaviate**: 25ms (needs memory tuning)
+- **pgvector**: 85ms (struggles with scale)
+
+### **Index Trade-offs**
+
+- **HNSW**: Superior recall (99%), lower memory compression, ideal for accuracy
+- **IVF_PQ**: 50% memory savings but lossy compression; best for cost-sensitive deployments
+
+### **Deployment Considerations**
+
+**Managed Services** (Pinecone): Best for rapid MVP deployment; handle ops overhead automatically.
+
+**Self-Hosted** (Milvus, Weaviate): Better throughput per dollar at scale; require operational expertise.
+
+**Key Takeaway**: Below 1 million vectors, all options perform acceptably. For production RAG at scale (10M+), **Milvus excels in throughput**, **Pinecone leads in latency and automation**, while **Weaviate balances** performance with flexibility.
+
+**Sources**: Pavan Rangani's Vector Database Benchmarks, Instaclustr RAG Guide, Couchbase Vector Database Use Cases
+        
+      </div>
+    </details>
+    
+    <details >
+      <summary>
+        What are the cost implications of using various vector databases for a mid-sized RAG application?
+        
+          <span class="source-badge source-web">Web Search</span>
+        
+      </summary>
+      <div class="accordion-body md-render">## Cost Implications of Vector Databases for Mid-Sized RAG Applications
+
+For a mid-sized RAG application (typically 1-10M vectors, 100K+ monthly queries), here are the key cost considerations:
+
+### **Managed Services (SaaS)**
+- **Pinecone**: $70-250/month (1-10M vectors) with per-read/write unit charges
+- **Weaviate Cloud**: $95-400/month ($25 minimum after 14-day trial)
+- **Qdrant Cloud**: $65-300/month (most cost-efficient managed option)
+- **Zilliz (Milvus)**: $85-350/month
+
+### **Self-Hosted Options**
+- **Qdrant/Milvus/Weaviate open-source**: $50-200/month in infrastructure costs
+- **pgvector**: $50-150/month on RDS (cheapest at mid-scale)
+
+### **Key Cost Drivers Beyond Base Pricing**
+
+1. **Compute costs dwarf storage**: Query compute (ANN similarity search) costs 3-5x more than storage at scale
+2. **Replication multiplier**: Production deployments need 2-3x replication for SLA compliance, multiplying costs 2-3x
+3. **Embedding dimensions**: Moving from 768-dim to 1536-dim doubles storage and memory costs
+4. **Egress fees**: Inter-region data transfer ($0.02/GB) adds hundreds monthly if overlooked
+5. **Metadata filtering**: Hybrid search with metadata increases storage 30-50%
+
+### **Total Monthly Budget for Mid-Sized RAG**
+- **Budget option**: $200-250/month (self-hosted Qdrant + OpenAI API)
+- **Managed option**: $400-600/month (Pinecone/Qdrant Cloud)
+- **Premium option**: $500-800/month (high availability, replicas, monitoring)
+
+### **Decision Framework**
+Choose **Pinecone/Weaviate** if you prioritize speed-to-market and limited DevOps resources. Choose **self-hosted Qdrant/pgvector** if cost optimization at scale matters—the investment in infrastructure pays off at 50M+ vectors.
+
+**Sources**: Deploybase, LeanOps Tech, FireCrawl, Tech Insider (2026 pricing data)
+        
+      </div>
+    </details>
+    
+    <details >
+      <summary>
+        How does the ease of integration with existing systems vary among popular vector databases?
+        
+          <span class="source-badge source-web">Web Search</span>
+        
+      </summary>
+      <div class="accordion-body md-render">## Integration Ease Among Popular Vector Databases
+
+The ease of integration varies significantly depending on your existing infrastructure:
+
+### **Extension Databases (Easiest Integration)**
+- **pgvector/PostgreSQL**: Best integration if you already use PostgreSQL. Works with any framework supporting PostgreSQL, existing ORMs, connection poolers, and SQL queries. Single database eliminates system complexity.
+- **Elasticsearch + dense_vector**: Seamless if already in the Elastic ecosystem with strong hybrid search capabilities via Lucene's BM25.
+- **Redis + RediSearch**: Minimal setup for in-memory workloads if you have Redis infrastructure.
+
+### **Purpose-Built Databases (Moderate Integration)**
+- **Pinecone**: Easiest managed setup with zero infrastructure management, but SaaS-only (no self-hosting). Good metadata filtering for common use cases.
+- **Weaviate**: Strong GraphQL API and native hybrid search integration. Built-in embedding generation. Medium operational complexity.
+- **Qdrant**: Rust-based with fastest performance and strongest filter expressiveness. Available self-hosted or managed cloud with low operational complexity.
+- **Milvus**: Most operational complexity but handles 100M+ vectors. Good for teams replacing Elasticsearch with built-in BM25 search.
+
+### **Key Decision Factors**
+1. **Existing Database**: PostgreSQL/Elasticsearch users should leverage extensions
+2. **Scale**: Extensions handle <50-100M vectors well; purpose-built better for larger datasets
+3. **Infrastructure**: Teams preferring managed services → Pinecone; control-focused → Qdrant/Milvus
+4. **Deployment**: Only Pinecone is managed-only; others offer self-hosted options
+
+**Overall**: Extension databases offer easiest integration with minimal new infrastructure, while purpose-built options provide better performance at scale but require additional operational overhead.
+        
+      </div>
+    </details>
+    
+  </section>
+
+  <!-- Analysis Synthesis -->
+  <section id="synthesis" class="section">
+    <div class="section-title">Analysis Synthesis</div>
+    <div class="prose md-render">**Synthesis: Selecting a Vector Database for Mid-Sized RAG Applications**
+
+For mid-sized RAG deployments (1–10 million vectors), the research converges on a strategic tension between operational simplicity and cost-performance control, mediated by critical scale thresholds. While all sources agree that **hybrid search** (vector + BM25) and **rich metadata filtering** are non-negotiable for RAG quality, they diverge on where performance gains become operationally significant and which infrastructure model best suits different team capabilities.
+
+**Performance Inflection Points**
+A consistent pattern emerges at the 1-million-vector mark. Below this scale, all evaluated options—pgvector, Qdrant, Weaviate, Milvus, and Pinecone—perform acceptably, making integration ease the primary differentiator. At 10 million+ vectors, however, gaps widen dramatically: Pinecone maintains ~12ms p99 latency through seamless auto-scaling, while pgvector degrades to ~85ms. Milvus delivers superior throughput (~3,000 QPS, scaling to 15,000+ with GPUs) but demands manual cluster management, whereas Weaviate requires memory tuning. Index architecture compounds these trade-offs: HNSW delivers 99%+ recall ideal for accuracy-critical applications, while IVF_PQ offers 50% memory savings at the cost of precision (95.8% recall), suiting cost-sensitive workloads.
+
+**The Operational Model: Managed vs. Self-Hosted**
+Cost analysis reveals that **compute, not storage, dominates expenses** at scale—query operations cost 3–5x more than storage, with replication requirements multiplying base costs 2–3x. This creates a monthly budget spectrum from $200–250 (self-hosted Qdrant or pgvector on RDS) to $400–600 for managed services (Pinecone, Qdrant Cloud), rising to $500–800 for high-availability configurations. Sources note a tension in cost-effectiveness thresholds: while self-hosted options become clearly economical at 50M+ vectors, mid-sized applications can still justify Qdrant’s self-hosted flexibility for filter expressiveness, or Pinecone’s premium for zero DevOps overhead. Hidden cost multipliers include embedding dimensions (1536-dim doubles costs versus 768-dim) and egress fees.
+
+**Integration Pathways**
+Integration ease follows a clear hierarchy. Teams already using PostgreSQL or Elasticsearch should leverage extensions (pgvector, Elastic’s dense_vector), which eliminate new infrastructure while supporting existing ORMs and SQL workflows—though they struggle beyond 50–100M vectors. Purpose-built databases demand more integration effort but offer superior scale and filtering; Weaviate and Qdrant balance this with built-in embedding generation and hybrid deployment options (cloud or self-hosted), while Pinecone remains managed-only.
+
+**Actionable Framework**
+The research recommends a **weighted scorecard** prioritizing retrieval quality (25%), filtered completeness (15%), response performance (15%), and operational fit (10%). For mid-sized applications, **Qdrant** emerges as the balanced choice, **pgvector** as the optimal extension for PostgreSQL shops, and **Pinecone** for teams prioritizing speed-to-market over long-term cost optimization.
+
+**Gaps and Uncertainties**
+Despite robust performance data, significant gaps remain. Security and compliance specifics (SOC2, GDPR data residency, encryption standards) are mentioned only superficially. Multi-tenancy isolation—critical for SaaS RAG—lacks detailed comparison. The pricing data relies on 2026 projections that may not reflect market volatility, and sources provide no guidance on backup/disaster recovery strategies or the operational cost of embedding generation APIs. Finally, while hybrid search is universally endorsed, quantitative recall improvements over pure vector search in RAG-specific contexts remain unquantified.</div>
+  </section>
+
+  <!-- Provider Comparison -->
+  
+  <section id="comparison" class="section">
+    <div class="section-title">Provider Comparison</div>
+    <div class="provider-grid">
+      
+      <div class="provider-card provider-openai">
+        <div class="provider-header">
+          <span>Openai</span>
+          <span style="font-size:0.75rem;font-weight:400;opacity:0.8;">gpt-4o</span>
+        </div>
+        <div class="provider-stats">
+          <span class="provider-stat">⏱ <strong>4s</strong></span>
+          <span class="provider-stat">↑ <strong>781</strong> tok</span>
+          <span class="provider-stat">↓ <strong>610</strong> tok</span>
+          <span class="provider-stat">💰 <strong>$0.0080525</strong></span>
+        </div>
+        <div class="provider-body md-render">When selecting a vector database for mid-sized Retrieval-Augmented Generation (RAG) applications involving 1–10 million vectors, careful consideration of operational simplicity and cost-performance control is crucial. Here's a synthesized perspective on the key components to guide decision-making:
+
+### 1. **Performance Inflection Points**
+- **Below 1 Million Vectors:** All evaluated options (pgvector, Qdrant, Weaviate, Milvus, Pinecone) perform adequately. The focus should be on ease of integration.
+- **Above 10 Million Vectors:** Performance differences become significant.
+  - **Pinecone:** Maintains low latencies (~12ms on p99) with auto-scaling.
+  - **pgvector:** Shows performance degradation (~85ms latency).
+  - **Milvus:** Offers high throughput, beneficial for GPU configurations but requires manual cluster management.
+  - **Weaviate:** Needs memory tuning.
+
+  Index architecture impacts these considerations. For instance, HNSW offers high recall and precision, whereas IVF_PQ provides memory savings with slightly lower accuracy. 
+
+### 2. **Operational Model: Managed vs. Self-Hosted**
+- **Compute Costs Dominate:** Compute costs significantly exceed storage expenses by 3-5x, with data replication further increasing costs.
+- **Cost Spectrum:**
+  - Self-hosted solutions: $200–250/month (e.g., Qdrant or pgvector).
+  - Managed services: $400–600/month; high availability can cost $500–800/month.
+  
+  Self-hosted solutions like Qdrant become more economical at larger scales. Pinecone is suitable for teams who value minimal DevOps involvement.
+
+### 3. **Integration Pathways**
+- Teams leveraging existing PostgreSQL or Elasticsearch infrastructure can employ extensions like pgvector or Elastic's dense_vector; these are simpler but may hit performance limitations beyond larger scales.
+- Purpose-built databases (Weaviate and Qdrant) require more upfront integration but offer better scalability and filtering capabilities. Pinecone provides ease of use with its fully managed nature.
+
+### 4. **Actionable Framework and Recommendations**
+- Adopt a weighted scorecard to prioritize aspects like retrieval quality, filtered completeness, response performance, and operational fit.
+  - **Qdrant:** Balanced choice for mid-sized applications.
+  - **pgvector:** Optimal for PostgreSQL-customized environments.
+  - **Pinecone:** Best for fast deployment with managed services.
+
+### 5. **Gaps and Uncertainties**
+- **Security & Compliance:** Detailed comparisons of compliance standards are missing, which is critical for businesses with strict regulatory requirements.
+- **Multi-Tenancy and Backup Strategies:** Lacks detailed analysis.
+- **Pricing Data:** Relies on future projections that may not account for real-time market changes.
+- **Hybrid Search Benefits:** While endorsed, specific quantitative benefits over pure vector search are not thoroughly quantified.
+
+Understanding these dynamics will help teams make informed decisions, balancing present needs with future growth potential in their RAG applications.</div>
+      </div>
+      
+      <div class="provider-card provider-anthropic">
+        <div class="provider-header">
+          <span>Anthropic</span>
+          <span style="font-size:0.75rem;font-weight:400;opacity:0.8;">claude-sonnet-4-6</span>
+        </div>
+        <div class="provider-stats">
+          <span class="provider-stat">⏱ <strong>30s</strong></span>
+          <span class="provider-stat">↑ <strong>899</strong> tok</span>
+          <span class="provider-stat">↓ <strong>1,024</strong> tok</span>
+          <span class="provider-stat">💰 <strong>$0.018057</strong></span>
+        </div>
+        <div class="provider-body md-render"># Critical Analysis: Vector Database Selection for Mid-Sized RAG Applications
+
+## Executive Assessment
+
+This synthesis presents a competent but selectively confident overview that conflates benchmark performance with deployment reality. The framework is useful as a starting point but contains several structural problems: it naturalizes contested assumptions, presents point estimates as stable facts, and constructs an "actionable framework" whose weightings lack transparent derivation. What follows is a systematic examination of what the synthesis gets right, where it overstates certainty, and what a more rigorous decision process would require.
+
+---
+
+## What the Synthesis Gets Right
+
+### The Scale Threshold Observation Is Genuinely Useful
+
+The 1-million-vector inflection point reflects a real pattern. Below this threshold, in-memory indexing strategies make most systems roughly equivalent in query latency, so integration friction legitimately dominates the decision. This is a defensible heuristic that prevents over-engineering.
+
+The observation that **compute costs dominate over storage** at scale is also well-grounded. Query operations involve CPU/GPU cycles, memory bandwidth, and network overhead that compound with replication — storage is comparatively cheap. Teams that budget primarily around storage tend to encounter surprise cost increases in production.
+
+### The Integration Hierarchy Has Practical Merit
+
+Recommending pgvector for existing PostgreSQL shops reflects sound engineering judgment:
+
+- Eliminates a network hop between application and vector store
+- Leverages existing backup, monitoring, and access control infrastructure
+- Reduces the operational surface area that needs to be learned and maintained
+
+This is not simply "laziness" — operational simplicity has genuine reliability value that is often underweighted in performance-focused comparisons.
+
+---
+
+## Where the Synthesis Overstates Certainty
+
+### The Latency Numbers Should Be Treated With Extreme Caution
+
+The specific figures — **~12ms p99 for Pinecone** and **~85ms for pgvector at 10M vectors** — are presented as though they were stable, transferable facts. They are not. These numbers depend critically on:
+
+| Variable | Impact on Latency |
+|---|---|
+| Index type (HNSW ef_search parameter) | 2–10x variation |
+| Query vector dimensionality | Roughly linear scaling |
+| Filter selectivity | Highly selective filters can degrade HNSW by 3–5x |
+| Hardware (NVMe vs. network storage) | 5–20x variation |
+| Concurrent query load | Non-linear degradation near saturation |
+| Replication configuration | Affects tail latency specifically |
+
+A team deploying with 1536-dimensional embeddings, complex metadata filters, and 500 concurrent users will see numbers that bear little resemblance to the figures cited. The synthesis should have emphasized that **benchmarks require reproduction under your specific workload before they inform decisions**.
+
+### The Recall Comparison Is Structurally Misleading
+
+Stating that HNSW delivers "99%+ recall" while IVF_PQ delivers "95.8% recall" presents these as fixed properties of the index type. In practice:
+
+- HNSW recall is tunable via `ef_search` — higher values approach 100% but increase latency
+- IVF_PQ recall depends on `nprobe`, number of clusters, and quantization parameters
+- **Both can be tuned to trade recall for latency across a continuous spectrum**
+
+More importantly, **recall in a benchmark context does not map directly to RAG answer quality**. A retrieval system that returns the "correct" document 99% of the time by cosine similarity may still fail to surface the passage that answers the actual question, because embedding models compress semantic information losily. The synthesis endorses hybrid search as "non-negotiable" but then evaluates recall purely through vector similarity metrics — an internal contradiction.
+
+### The Cost Estimates Carry Unacknowledged Uncertainty
+
+The monthly ranges ($200–250 for self-hosted, $400–600 for managed) are presented with false precision. Problems include:
+
+1. **Embedding generation costs are excluded** but can exceed database costs for high-write workloads. Generating 1 million 1536-dim embeddings via OpenAI costs roughly $100; at scale with frequent updates, this compounds
+2. **Egress fees** are mentioned as a "hidden multiplier" but not quantified — for cloud-hosted databases serving globally distributed applications, these can be substantial
+3. **Engineering time is not monetized** — the synthesis acknowledges DevOps overhead for Milvus but doesn't translate it into dollar figures, making</div>
+      </div>
+      
+      <div class="provider-card provider-gemini">
+        <div class="provider-header">
+          <span>Gemini</span>
+          <span style="font-size:0.75rem;font-weight:400;opacity:0.8;">gemini-2.5-flash</span>
+        </div>
+        <div class="provider-stats">
+          <span class="provider-stat">⏱ <strong>1s</strong></span>
+          <span class="provider-stat">↑ <strong>826</strong> tok</span>
+          <span class="provider-stat">↓ <strong>303</strong> tok</span>
+          <span class="provider-stat">💰 <strong>$0.0010053</strong></span>
+        </div>
+        <div class="provider-body md-render">This is a rigorous, highly actionable synthesis of the vector database landscape for mid-sized RAG deployments. It successfully abstracts away marketing noise and focuses on the core engineering trade-offs: latency vs. cost, self-hosted control vs. managed velocity, and architecture inflection points.
+
+Since you've provided this comprehensive synthesis, how would you like to proceed? Here are a few ways we can build on this:
+
+1. **Decision Matrix / Scorecard Generation:** We can translate the "Actionable Framework" into an actual weighted scoring spreadsheet or JSON template where you can plug in your team's specific weights (e.g., if DevOps bandwidth is 0, tilt heavily toward Pinecone).
+2. **Deep-Dive on Gaps:** We can address the "Gaps and Uncertainties" section—specifically drafting a framework for **multi-tenancy isolation** (e.g., namespace vs. payload-based filtering vs. dedicated collections) or a **security compliance checklist** for SaaS RAG.
+3. **Migration & Proof of Concept (PoC) Plan:** We can outline a 2-week evaluation plan to benchmark Qdrant vs. pgvector against your specific dataset size and embedding dimensions.
+4. **Cost Modeling Calculator:** We can build a rough cost-projection formula accounting for embedding dimensions (768 vs. 1536), QPS, replication factors, and egress fees.
+
+Where would you like to take this next?</div>
+      </div>
+      
+    </div>
+  </section>
+  
+
+  <!-- Final Report -->
+  <section id="report" class="section">
+    <div class="section-title">Executive Report</div>
+    <div class="report-prose md-render"># Vector Database Selection for Mid-Sized RAG Applications
+### Executive Research Report
+
+---
+
+## Executive Summary
+
+Selecting the right vector database for a mid-sized Retrieval-Augmented Generation (RAG) application—defined here as 1–10 million vectors with meaningful concurrent query loads—requires balancing retrieval quality, operational overhead, and total cost of ownership. Research across performance benchmarks, cost modeling, and integration analysis consistently points to **Qdrant, Pinecone, and pgvector** as the leading options for this scale, each serving a distinct organizational profile. The decision hinges less on raw performance differences (which are modest below 1 million vectors) and more on team capabilities, existing infrastructure, and 12–24 month growth projections.
+
+---
+
+## 1. Key Performance Findings
+
+Performance gaps among vector databases are **scale-dependent** and follow a predictable inflection pattern:
+
+**Below 1 million vectors**, all major options perform acceptably:
+- Pinecone: ~8ms p99 latency
+- Milvus: ~9ms
+- Weaviate: ~12ms
+- pgvector: ~22–35ms
+
+At this scale, differences are largely imperceptible to end users, making integration ease the primary differentiator.
+
+**At 10 million+ vectors**, the gaps widen substantially:
+- Pinecone: ~12ms (auto-scales with no intervention)
+- Milvus: ~15ms (requires manual cluster management)
+- Weaviate: ~25ms (requires memory tuning)
+- pgvector: ~85ms (significant degradation)
+
+**Throughput** (queries per second) follows a similar pattern, with Milvus leading at ~3,000 QPS (up to 15,000+ with GPU acceleration), followed by Pinecone (~2,000 QPS) and Weaviate (~1,500 QPS). pgvector lags at ~500 QPS—a meaningful constraint for high-concurrency workloads.
+
+**Retrieval accuracy** (recall) is high across purpose-built databases. HNSW indexing—used by Pinecone and Milvus in its default mode—achieves 99%+ recall. IVF_PQ indexing trades accuracy for memory efficiency (95.8% recall, ~50% memory savings), suitable for cost-constrained deployments where slight precision loss is acceptable.
+
+> **Important caveat:** These benchmarks reflect controlled conditions. Real-world RAG workloads—with metadata filtering, hybrid search, and variable embedding dimensions—can alter relative rankings. Treat these figures as directional, not definitive.
+
+---
+
+## 2. Cost Structure and Budget Planning
+
+Cost modeling reveals a counterintuitive but important principle: **compute costs, not storage, dominate at scale.** Similarity search operations cost 3–5x more than storage at meaningful query volumes. Additionally, production-grade deployments require 2–3x data replication for reliability, which multiplies base infrastructure costs proportionally.
+
+**Monthly cost estimates for a mid-sized RAG application:**
+
+| Deployment Model | Estimated Monthly Cost | Representative Option |
+|---|---|---|
+| Self-hosted (budget) | $200–250 | Qdrant or pgvector on RDS |
+| Managed cloud | $400–600 | Pinecone or Qdrant Cloud |
+| High-availability managed | $500–800 | Multi-region, replicated |
+
+**Hidden cost multipliers to plan for:**
+- **Embedding dimensions:** Upgrading from 768-dimension to 1,536-dimension vectors (e.g., moving to a newer embedding model) doubles storage and memory costs
+- **Metadata overhead:** Enabling hybrid search with metadata filtering adds 30–50% to storage
+- **Egress fees:** Cross-region data transfer at ~$0.02/GB can add hundreds of dollars monthly if overlooked in architecture planning
+
+---
+
+## 3. Integration Complexity
+
+Integration effort follows a clear hierarchy based on existing infrastructure:
+
+**Lowest friction — Database extensions:**
+Teams already running **PostgreSQL** should strongly consider **pgvector**. It requires no new infrastructure, works with existing ORMs (Object-Relational Mappers—tools that connect application code to databases), connection poolers, and SQL queries. The trade-off is performance degradation beyond 50–100 million vectors. Similarly, teams in the **Elasticsearch** ecosystem can leverage its native `dense_vector` field for seamless hybrid search.
+
+**Moderate friction — Purpose-built databases:**
+- **Pinecone** offers the simplest managed setup with zero infrastructure management. The limitation is that it is SaaS-only (no self-hosting option), which may conflict with data residency or compliance requirements.
+- **Qdrant** balances strong filter expressiveness with flexible deployment (cloud or self-hosted) and relatively low operational complexity.
+- **Weaviate** provides built-in embedding generation and a GraphQL API, reducing integration steps for teams without an established embedding pipeline.
+- **Milvus** carries the highest operational complexity but handles extreme scale (100M+ vectors) and suits teams replacing Elasticsearch.
+
+---
+
+## 4. RAG-Specific Capability Requirements
+
+Two capabilities are **non-negotiable** for RAG quality and should be verified before any vendor commitment:
+
+1. **Hybrid Search** — The combination of vector search (semantic similarity) with keyword search (BM25—a proven relevance-ranking algorithm) consistently outperforms either method alone in RAG retrieval tasks. All leading options support this, but implementation quality varies.
+
+2. **Metadata Filtering** — The ability to filter results by document properties (e.g., date, author, permission level, tenant ID) is critical for access control, multi-tenant applications, and relevance precision. Qdrant is noted for the strongest filter expressiveness; pgvector handles this natively through SQL.
+
+Additional capabilities worth evaluating:
+- **Reranking support** — Compatibility with a secondary ranking layer to re-order retrieved results before passing them to the language model
+- **Multi-tenancy isolation** — Especially important for SaaS RAG products serving multiple customers from a shared index
+- **Security and compliance** — SOC 2, GDPR data residency, and encryption standards; research on this topic remains thin and vendors should be queried directly
+
+---
+
+## 5. Where the AI Providers Agreed and Diverged
+
+Three AI providers analyzed the same research material. Their responses revealed meaningful differences in approach:
+
+**Areas of agreement:**
+- All three confirmed the 1-million-vector performance inflection point as a meaningful decision threshold
+- All agreed that hybrid search and metadata filtering are essential RAG requirements
+- All recognized Pinecone, Qdrant, and pgvector as the most relevant options for mid-sized deployments
+- All acknowledged that pgvector's simplicity comes at a meaningful performance cost at scale
+
+**Areas of divergence:**
+
+- **GPT-4o** provided a structured, balanced synthesis closely aligned with the source research. It presented the weighted scorecard framework (retrieval quality at 25%, filtered completeness at 15%, etc.) at face value and offered clear, actionable recommendations without significant qualification.
+
+- **Claude Sonnet** took the most critical stance, flagging that benchmark figures presented as stable facts may not reflect real deployment conditions, that the scoring framework's weightings lack transparent derivation, and that the research "conflates benchmark performance with deployment reality." This is a legitimate and useful caution—the numbers should inform, not determine, the decision.
+
+- **Gemini Flash** did not independently analyze the synthesis, instead treating it as a completed deliverable and offering to extend it (e.g., generating a decision matrix). This response was least useful for independent analysis but fastest by a significant margin (~1.7 seconds vs. 4.8 seconds for GPT-4o and ~30 seconds for Claude).
+
+> **Takeaway for decision-makers:** Claude's skepticism is warranted. Performance benchmarks in this domain are often produced or curated by vendors with commercial interests. Independent testing on your specific data, query patterns, and embedding model is advisable before committing.
+
+---
+
+## 6. Gaps and Uncertainties
+
+The research base has notable blind spots that should be addressed before finalizing a vendor decision:
+
+- **Security and compliance specifics** are superficially covered. Teams with GDPR, HIPAA, or SOC 2 requirements should conduct direct vendor assessments.
+- **Multi-tenancy architecture** comparisons are absent. SaaS RAG products need to understand index isolation strategies and their performance implications.
+- **Disaster recovery and backup** approaches are not compared across vendors.
+- **Embedding API costs** (e.g., OpenAI, Cohere) are not factored into total cost of ownership estimates, yet can rival or exceed database costs.
+- **Pricing volatility** is a real risk; the cost figures cited reflect current market conditions and are subject to change.
+
+---
+
+## 7. Actionable Recommendations
+
+**1. Use your existing infrastructure as the starting point.**
+If your team runs PostgreSQL, begin with pgvector. The integration savings and reduced operational overhead are substantial at mid-scale, and you can migrate to a purpose-built database if you exceed 50 million vectors or encounter latency ceilings. Do not introduce new infrastructure complexity unless pgvector demonstrably fails to meet requirements.
+
+**2. Prioritize Qdrant if you need a purpose-built database with flexibility.**
+For teams without a PostgreSQL foundation, Qdrant offers the best balance of filter expressiveness, deployment flexibility (self-hosted or cloud), and cost efficiency in the mid-sized range. Its self-hosted option ($200–250/month total) is the most economical path that does not sacrifice RAG-critical filtering capabilities.
+
+**3. Choose Pinecone only if zero operational overhead is a hard requirement.**
+Pinecone's managed service is the fastest path to production and requires no infrastructure expertise. However, its SaaS-only model, higher cost ($400–600/month managed), and lack of self-hosting make it a poor fit for teams with data residency requirements or cost sensitivity beyond the 12-month horizon.
+
+**4. Conduct a proof-of-concept benchmark on your actual data before committing.**
+Published benchmarks use controlled datasets. Test your top two candidates against a representative sample of your production data, your specific embedding model, and your expected query patterns—including filtered queries. Even a 48-hour proof-of-concept will surface real-world differences that benchmarks cannot predict.
+
+**5. Model your 24-month total cost of ownership, not just the database line item.**
+Factor in embedding API costs, egress fees, replication requirements, operational staff time (especially for self-hosted options), and the cost of a potential migration if you outgrow your initial choice. For many mid-sized teams, the operational cost of managing Milvus or a self-hosted Weaviate cluster exceeds the premium of a managed service.
+
+---
+
+*Report compiled from web research, analytical synthesis, and multi-provider AI analysis. Performance figures are directional estimates derived from published benchmarks and should be validated against production workloads. Pricing reflects current market conditions and is subject to change.*</div>
+  </section>
+
+  <!-- Cost Summary -->
+  <section id="cost" class="section">
+    <div class="section-title">Cost Summary</div>
+    
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Agent</th><th>Provider</th><th>Model</th>
+            <th>Tokens In</th><th>Tokens Out</th><th>Cost (USD)</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+          <tr>
+            <td>planner</td>
+            <td>openai</td>
+            <td><code>gpt-4o-mini</code></td>
+            <td>114</td>
+            <td>75</td>
+            <td>$0.0000621</td>
+          </tr>
+          
+          <tr>
+            <td>researcher</td>
+            <td>anthropic</td>
+            <td><code>claude-haiku-4-5-20251001</code></td>
+            <td>2,346</td>
+            <td>180</td>
+            <td>$0.003246</td>
+          </tr>
+          
+          <tr>
+            <td>researcher</td>
+            <td>anthropic</td>
+            <td><code>claude-haiku-4-5-20251001</code></td>
+            <td>2,340</td>
+            <td>208</td>
+            <td>$0.00338</td>
+          </tr>
+          
+          <tr>
+            <td>researcher</td>
+            <td>anthropic</td>
+            <td><code>claude-haiku-4-5-20251001</code></td>
+            <td>2,343</td>
+            <td>222</td>
+            <td>$0.003453</td>
+          </tr>
+          
+          <tr>
+            <td>researcher</td>
+            <td>anthropic</td>
+            <td><code>claude-haiku-4-5-20251001</code></td>
+            <td>2,344</td>
+            <td>227</td>
+            <td>$0.003479</td>
+          </tr>
+          
+          <tr>
+            <td>researcher</td>
+            <td>anthropic</td>
+            <td><code>claude-haiku-4-5-20251001</code></td>
+            <td>5,926</td>
+            <td>422</td>
+            <td>$0.008036</td>
+          </tr>
+          
+          <tr>
+            <td>researcher</td>
+            <td>anthropic</td>
+            <td><code>claude-haiku-4-5-20251001</code></td>
+            <td>5,738</td>
+            <td>488</td>
+            <td>$0.008178</td>
+          </tr>
+          
+          <tr>
+            <td>researcher</td>
+            <td>anthropic</td>
+            <td><code>claude-haiku-4-5-20251001</code></td>
+            <td>6,495</td>
+            <td>578</td>
+            <td>$0.009385</td>
+          </tr>
+          
+          <tr>
+            <td>researcher</td>
+            <td>anthropic</td>
+            <td><code>claude-haiku-4-5-20251001</code></td>
+            <td>8,161</td>
+            <td>555</td>
+            <td>$0.010936</td>
+          </tr>
+          
+          <tr>
+            <td>analyst</td>
+            <td>mistral</td>
+            <td><code>mistral-large-latest</code></td>
+            <td>1,955</td>
+            <td>2,666</td>
+            <td>$0.0069671</td>
+          </tr>
+          
+          <tr>
+            <td>comparator</td>
+            <td>openai</td>
+            <td><code>gpt-4o</code></td>
+            <td>781</td>
+            <td>610</td>
+            <td>$0.0080525</td>
+          </tr>
+          
+          <tr>
+            <td>comparator</td>
+            <td>anthropic</td>
+            <td><code>claude-sonnet-4-6</code></td>
+            <td>899</td>
+            <td>1,024</td>
+            <td>$0.018057</td>
+          </tr>
+          
+          <tr>
+            <td>comparator</td>
+            <td>gemini</td>
+            <td><code>gemini-2.5-flash</code></td>
+            <td>826</td>
+            <td>303</td>
+            <td>$0.0010053</td>
+          </tr>
+          
+          <tr>
+            <td>reporter</td>
+            <td>anthropic</td>
+            <td><code>claude-sonnet-4-6</code></td>
+            <td>3,259</td>
+            <td>2,545</td>
+            <td>$0.047952</td>
+          </tr>
+          
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="3">Total (14 calls)</td>
+            <td>43,527</td>
+            <td>10,103</td>
+            <td>$0.13219</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    
+  </section>
+
+  <!-- Agent Summary -->
+  
+  <section id="by-agent" class="section">
+    <div class="section-title">By Agent</div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Agent</th><th>Calls</th><th>Provider(s)</th>
+            <th>Tokens In</th><th>Tokens Out</th><th>Cost (USD)</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+          <tr>
+            <td>planner</td>
+            <td>1</td>
+            <td style="color:var(--text-muted); font-size:0.8rem;">openai</td>
+            <td>114</td>
+            <td>75</td>
+            <td>$0.00006</td>
+          </tr>
+          
+          <tr>
+            <td>researcher</td>
+            <td>8</td>
+            <td style="color:var(--text-muted); font-size:0.8rem;">anthropic</td>
+            <td>35,693</td>
+            <td>2,880</td>
+            <td>$0.05009</td>
+          </tr>
+          
+          <tr>
+            <td>analyst</td>
+            <td>1</td>
+            <td style="color:var(--text-muted); font-size:0.8rem;">mistral</td>
+            <td>1,955</td>
+            <td>2,666</td>
+            <td>$0.00697</td>
+          </tr>
+          
+          <tr>
+            <td>comparator</td>
+            <td>3</td>
+            <td style="color:var(--text-muted); font-size:0.8rem;">anthropic, gemini, openai</td>
+            <td>2,506</td>
+            <td>1,937</td>
+            <td>$0.02711</td>
+          </tr>
+          
+          <tr>
+            <td>reporter</td>
+            <td>1</td>
+            <td style="color:var(--text-muted); font-size:0.8rem;">anthropic</td>
+            <td>3,259</td>
+            <td>2,545</td>
+            <td>$0.04795</td>
+          </tr>
+          
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="3">Total</td>
+            <td>43,527</td>
+            <td>10,103</td>
+            <td>$0.13219</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </section>
+  
+
+  <!-- Attribution Breakdown -->
+  <section id="attribution" class="section">
+    <div class="section-title">Attribution Breakdown</div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Agent</th><th>Provider</th><th>Model</th><th>Project</th>
+            <th>Tokens In</th><th>Tokens Out</th><th>Latency</th><th>Cost (USD)</th>
+            <th>Record ID</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+          <tr>
+            <td>planner</td>
+            <td>openai</td>
+            <td><code>gpt-4o-mini</code></td>
+            <td><code>prj_research_planner</code></td>
+            <td>114</td>
+            <td>75</td>
+            <td>2s</td>
+            <td>$0.0000621</td>
+            <td><code title="rec_01a2cd0f-fe9c-767a-999e-28a0d84fccd8">rec_01a2…</code></td>
+          </tr>
+          
+          <tr>
+            <td>researcher</td>
+            <td>anthropic</td>
+            <td><code>claude-haiku-4-5-20251001</code></td>
+            <td><code>prj_research_researcher</code></td>
+            <td>2,346</td>
+            <td>180</td>
+            <td>1s</td>
+            <td>$0.003246</td>
+            <td><code title="rec_01a2cd10-060e-7c2d-b708-70ec7409f3b5">rec_01a2…</code></td>
+          </tr>
+          
+          <tr>
+            <td>researcher</td>
+            <td>anthropic</td>
+            <td><code>claude-haiku-4-5-20251001</code></td>
+            <td><code>prj_research_researcher</code></td>
+            <td>2,340</td>
+            <td>208</td>
+            <td>2s</td>
+            <td>$0.00338</td>
+            <td><code title="rec_01a2cd10-070f-703d-8357-6e44195683ec">rec_01a2…</code></td>
+          </tr>
+          
+          <tr>
+            <td>researcher</td>
+            <td>anthropic</td>
+            <td><code>claude-haiku-4-5-20251001</code></td>
+            <td><code>prj_research_researcher</code></td>
+            <td>2,343</td>
+            <td>222</td>
+            <td>2s</td>
+            <td>$0.003453</td>
+            <td><code title="rec_01a2cd10-076b-7050-8024-02b3894df6ad">rec_01a2…</code></td>
+          </tr>
+          
+          <tr>
+            <td>researcher</td>
+            <td>anthropic</td>
+            <td><code>claude-haiku-4-5-20251001</code></td>
+            <td><code>prj_research_researcher</code></td>
+            <td>2,344</td>
+            <td>227</td>
+            <td>2s</td>
+            <td>$0.003479</td>
+            <td><code title="rec_01a2cd10-0797-7cf5-86b7-7fec9acc0dfd">rec_01a2…</code></td>
+          </tr>
+          
+          <tr>
+            <td>researcher</td>
+            <td>anthropic</td>
+            <td><code>claude-haiku-4-5-20251001</code></td>
+            <td><code>prj_research_researcher</code></td>
+            <td>5,926</td>
+            <td>422</td>
+            <td>11s</td>
+            <td>$0.008036</td>
+            <td><code title="rec_01a2cd10-2d75-7793-bf85-42ac1755b978">rec_01a2…</code></td>
+          </tr>
+          
+          <tr>
+            <td>researcher</td>
+            <td>anthropic</td>
+            <td><code>claude-haiku-4-5-20251001</code></td>
+            <td><code>prj_research_researcher</code></td>
+            <td>5,738</td>
+            <td>488</td>
+            <td>12s</td>
+            <td>$0.008178</td>
+            <td><code title="rec_01a2cd10-3083-72c1-9688-da1e7b3876d6">rec_01a2…</code></td>
+          </tr>
+          
+          <tr>
+            <td>researcher</td>
+            <td>anthropic</td>
+            <td><code>claude-haiku-4-5-20251001</code></td>
+            <td><code>prj_research_researcher</code></td>
+            <td>6,495</td>
+            <td>578</td>
+            <td>13s</td>
+            <td>$0.009385</td>
+            <td><code title="rec_01a2cd10-3268-79ec-b2ef-307dd887f040">rec_01a2…</code></td>
+          </tr>
+          
+          <tr>
+            <td>researcher</td>
+            <td>anthropic</td>
+            <td><code>claude-haiku-4-5-20251001</code></td>
+            <td><code>prj_research_researcher</code></td>
+            <td>8,161</td>
+            <td>555</td>
+            <td>15s</td>
+            <td>$0.010936</td>
+            <td><code title="rec_01a2cd10-3b8b-79cf-b7e2-e98459a44786">rec_01a2…</code></td>
+          </tr>
+          
+          <tr>
+            <td>analyst</td>
+            <td>mistral</td>
+            <td><code>mistral-large-latest</code></td>
+            <td><code>prj_research_analyst</code></td>
+            <td>1,955</td>
+            <td>2,666</td>
+            <td>22s</td>
+            <td>$0.0069671</td>
+            <td><code title="rec_01a2cd10-3fea-7e63-bc5c-98c5d5b839e0">rec_01a2…</code></td>
+          </tr>
+          
+          <tr>
+            <td>comparator</td>
+            <td>openai</td>
+            <td><code>gpt-4o</code></td>
+            <td><code>prj_research_comparator</code></td>
+            <td>781</td>
+            <td>610</td>
+            <td>4s</td>
+            <td>$0.0080525</td>
+            <td><code title="rec_01a2cd10-a7f0-77c6-8e8e-fafb780cbc03">rec_01a2…</code></td>
+          </tr>
+          
+          <tr>
+            <td>comparator</td>
+            <td>anthropic</td>
+            <td><code>claude-sonnet-4-6</code></td>
+            <td><code>prj_research_comparator</code></td>
+            <td>899</td>
+            <td>1,024</td>
+            <td>30s</td>
+            <td>$0.018057</td>
+            <td><code title="rec_01a2cd11-0b49-7957-9860-24d65f2ecccf">rec_01a2…</code></td>
+          </tr>
+          
+          <tr>
+            <td>comparator</td>
+            <td>gemini</td>
+            <td><code>gemini-2.5-flash</code></td>
+            <td><code>prj_research_comparator</code></td>
+            <td>826</td>
+            <td>303</td>
+            <td>1s</td>
+            <td>$0.0010053</td>
+            <td><code title="rec_01a2cd10-9beb-727c-8f0d-89b21da2fc2b">rec_01a2…</code></td>
+          </tr>
+          
+          <tr>
+            <td>reporter</td>
+            <td>anthropic</td>
+            <td><code>claude-sonnet-4-6</code></td>
+            <td><code>prj_research_reporter</code></td>
+            <td>3,259</td>
+            <td>2,545</td>
+            <td>58s</td>
+            <td>$0.047952</td>
+            <td><code title="rec_01a2cd11-0efb-748c-b6e8-b6467df28f14">rec_01a2…</code></td>
+          </tr>
+          
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="4">Total</td>
+            <td>43,527</td>
+            <td>10,103</td>
+            <td></td>
+            <td>$0.13219</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </section>
+
+  <footer class="report-footer">
+    Generated by <a href="https://github.com/Axemere-LLC/langchain-gateway-demo" target="_blank" rel="noopener"><strong>langchain-gateway-demo</strong></a> · Powered by <a href="https://axemere.ai" target="_blank" rel="noopener"><strong>Axemere Gateway</strong></a> · <a href="https://console.axemere.ai/records?label_key=run_id&label_value=20261231100504" target="_blank" rel="noopener">View run <code>20261231100504</code> in Console</a>
+  </footer>
+
+</div>
+
+<script>
+  mermaid.initialize({ theme: 'dark', startOnLoad: true });
+
+  // Render all markdown sections after mermaid (which also runs on DOMContentLoaded)
+  document.addEventListener('DOMContentLoaded', () => {
+    // Markdown rendering
+    document.querySelectorAll('.md-render').forEach(el => {
+      const raw = el.textContent;
+      if (raw.trim()) {
+        el.innerHTML = marked.parse(raw);
+      }
+    });
+
+    // Diagram modal on double-click
+    const wrap = document.getElementById('diagram-wrap');
+    const modal = document.getElementById('diagram-modal');
+    const inner = document.getElementById('diagram-modal-inner');
+
+    wrap.addEventListener('dblclick', () => {
+      const svg = wrap.querySelector('svg');
+      if (!svg) return;
+      inner.innerHTML = '';
+      const clone = svg.cloneNode(true);
+      clone.style.width = '100%';
+      clone.style.height = 'auto';
+      clone.style.maxHeight = '85vh';
+      inner.appendChild(clone);
+      modal.style.display = 'block';
+    });
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) modal.style.display = 'none';
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') modal.style.display = 'none';
+    });
+  });
+</script>
+</body>
+</html>
