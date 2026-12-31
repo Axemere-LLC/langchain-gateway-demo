@@ -398,9 +398,9 @@ flowchart LR
   subgraph Comparator["Multi-Provider Comparison"]
     OAI["OpenAI<br>gpt-4o"]
     ANT["Anthropic<br>claude-sonnet-4-6"]
-    GEM["Gemini<br>gemini-1.5-pro"]
+    GEM["Gemini<br>gemini-2.5-flash"]
   end
-  Comparator --> Reporter["ReportAgent<br>gpt-4o"]
+  Comparator --> Reporter["ReportAgent<br>claude-sonnet-4-6"]
   Reporter --> Output[("Report")]
       </div>
     </div>
