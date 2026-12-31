@@ -62,7 +62,11 @@ def build_reporter_chain(cfg: LCLGConfig) -> Runnable:
         provider=PROVIDER,
         model=MODEL,
         labels={"agent": "reporter"},
-        max_tokens=2048,  # full multi-section Markdown report; largest output in the pipeline
+        # full multi-section Markdown report; largest output in the pipeline. 2048 was
+        # too tight for a detailed topic: confirmed live truncation mid-section with
+        # tokens_out landing exactly on 2048 (see langchain-gateway-demo#2). Streaming
+        # (pipeline.py) means raising this doesn't risk ConnectorTimeout.
+        max_tokens=4096,
     )
 
     prompt = ChatPromptTemplate.from_messages([("system", _SYSTEM), ("human", _HUMAN)])

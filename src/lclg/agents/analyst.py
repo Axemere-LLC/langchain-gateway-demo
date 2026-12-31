@@ -45,13 +45,30 @@ Provide your synthesis."""
 
 def build_analyst_chain(cfg: LCLGConfig) -> Runnable:
     """Return a chain that takes {topic, findings} and returns a synthesis string."""
+    # [AXEMERE] Mistral thinking budget
+    # mistral-large-latest emits "thinking" content blocks (reasoning tokens) ahead of
+    # the visible answer, consuming max_tokens the same way Gemini's thinking tokens do
+    # (see comparator.py's _ChatAiGatewayNoThinking). At 1024 — sized only for the
+    # 400-600 word synthesis itself — Mistral can burn the entire budget thinking and
+    # finish_reason="length" before emitting any visible text at all, so downstream
+    # agents receive an empty synthesis. 4096 leaves enough room for both.
+    # Unlike comparator's buffered Gemini calls, this doesn't risk ConnectorTimeout:
+    # build_llm() -> ChatAiGateway is consumed via .stream() in pipeline.py, which is
+    # exempt from ConnectorTimeout regardless of how long generation takes.
+    # Alternatives:
+    #   A) Disable Mistral thinking via a model/provider-side parameter, matching the
+    #      Gemini thinkingConfig workaround — no equivalent documented for Mistral's
+    #      openai-compat connector as of writing; revisit if the gateway adds one.
+    #   B) Switch analyst to a non-reasoning model — loses the "mid-tier model with
+    #      strong instruction following" rationale above.
+    # Docs: https://axemere.ai/docs/guides/configuration/providers
     llm = build_llm(
         cfg,
         role="analyst",
         provider=PROVIDER,
         model=MODEL,
         labels={"agent": "analyst"},
-        max_tokens=1024,  # 400-600 word synthesis (matches prompt instruction)
+        max_tokens=4096,
     )
 
     prompt = ChatPromptTemplate.from_messages([("system", _SYSTEM), ("human", _HUMAN)])
