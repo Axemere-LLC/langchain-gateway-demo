@@ -10,6 +10,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
+from axemere.gateway import GatewayError
 from axemere.gateway.langchain import ChatAiGateway
 from langchain_core.messages import BaseMessage, HumanMessage
 from langchain_core.runnables import RunnableLambda, RunnableParallel
@@ -103,27 +104,32 @@ def build_comparator_chain(cfg: LCLGConfig) -> RunnableLambda[Any, ComparatorRes
 
         def run(prompt: str) -> ProviderResult:
             # Retry up to 3 times for transient upstream errors (503, etc.).
-            # The SDK returns empty content + zero tokens when the upstream
-            # provider fails — until the SDK raises proper errors on non-2xx
-            # upstream status, we detect failure by zero tokens_out.
+            # A real upstream failure (non-2xx) raises GatewayError directly
+            # (axemere-gateway>=0.2.0); a soft failure instead comes back as a
+            # 2xx with empty content and zero tokens. Both are retried the same way.
             for attempt in range(3):
                 if attempt > 0:
                     time.sleep(3 * attempt)  # 3s, 6s
                 start = time.monotonic()
-                # [AXEMERE] Use _generate() instead of invoke() for metering access
-                # ChatAiGateway.invoke() returns an AIMessage; ChatAiGateway._generate() returns
-                # the full LLMResult including generation_info, which carries the gateway
-                # metering fields (tokens_in, tokens_out, cost_usd, record_id).
-                # _generate() is a protected method on BaseChatModel — we call it here
-                # deliberately to access per-generation metadata that invoke() discards.
-                # Alternatives:
-                #   A) Use invoke() and attach a _MeteringCallback — works but requires
-                #      passing RunnableConfig and creates indirection between the call
-                #      and the metering record.
-                #   B) Post-call admin API lookup — covered in proxy_metering.py, but
-                #      requires admin_token which isn't available in managed mode.
-                # Docs: https://axemere.ai/docs/guides/developer-integration
-                result = llm._generate([HumanMessage(content=prompt)])
+                try:
+                    # [AXEMERE] Use _generate() instead of invoke() for metering access
+                    # ChatAiGateway.invoke() returns an AIMessage; ChatAiGateway._generate() returns
+                    # the full LLMResult including generation_info, which carries the gateway
+                    # metering fields (tokens_in, tokens_out, cost_usd, record_id).
+                    # _generate() is a protected method on BaseChatModel — we call it here
+                    # deliberately to access per-generation metadata that invoke() discards.
+                    # Alternatives:
+                    #   A) Use invoke() and attach a _MeteringCallback — works but requires
+                    #      passing RunnableConfig and creates indirection between the call
+                    #      and the metering record.
+                    #   B) Post-call admin API lookup — covered in proxy_metering.py, but
+                    #      requires admin_token which isn't available in managed mode.
+                    # Docs: https://axemere.ai/docs/guides/developer-integration
+                    result = llm._generate([HumanMessage(content=prompt)])
+                except GatewayError:
+                    if attempt == 2:
+                        raise
+                    continue
                 latency_ms = int((time.monotonic() - start) * 1000)
 
                 gen = result.generations[0]
