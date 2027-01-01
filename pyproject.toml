@@ -40,9 +40,11 @@ dependencies = [
     # 2.0.1: fixes a reasoning-model content-extraction bug (axemere-sdks#56) —
     # list-shaped delta content ({"type": "thinking"/"text", ...}) was returned
     # raw instead of having its text extracted, silently dropping the real answer.
+    # 2.0.2: stream() now raises QuotaExceededError/PolicyDeniedError instead of
+    # a generic GatewayError for those cases, matching execute()'s buffered path.
     # Pinned exact, not a floor, per repo policy.
-    "axemere-gateway==2.0.1",
-    "axemere-gateway-langchain==2.0.1",
+    "axemere-gateway==2.0.2",
+    "axemere-gateway-langchain==2.0.2",
 ]
 
 [project.optional-dependencies]
